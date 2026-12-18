@@ -1,0 +1,1488 @@
+<UserControl x:Class="ToneAlerts.Plugin.UI.SettingsControl"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="clr-namespace:ToneAlerts.Plugin.UI"
+             xmlns:settings="clr-namespace:ToneAlerts.Core.Settings;assembly=ToneAlerts.Core"
+             xmlns:styles="clr-namespace:SimHub.Plugins.Styles;assembly=SimHub.Plugins"
+             MinWidth="800" MinHeight="600"
+             Background="Transparent"
+             Foreground="#EBEBEB"
+             TextElement.Foreground="#EBEBEB"
+             KeyDown="UserControl_KeyDown">
+  <UserControl.Resources>
+    <BooleanToVisibilityConverter x:Key="BoolToVis" />
+    <ui:IntEqualsConverter x:Key="IntEquals" />
+    <ui:ColorToBrushConverter x:Key="ColorToBrush" />
+
+    <!-- Explicit readable text default so TextBlocks never fall back to black on dark surfaces -->
+    <Style TargetType="TextBlock">
+      <Setter Property="Foreground" Value="#EBEBEB" />
+    </Style>
+
+    <Style TargetType="CheckBox" BasedOn="{StaticResource {x:Type CheckBox}}">
+      <Setter Property="Foreground" Value="#EBEBEB" />
+    </Style>
+
+    <!-- Flat SimHub-matching hover tooltips -->
+    <Style TargetType="ToolTip">
+      <Setter Property="Background" Value="#1E1E1E" />
+      <Setter Property="Foreground" Value="#EBEBEB" />
+      <Setter Property="BorderBrush" Value="#484848" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="Padding" Value="10,8" />
+      <Setter Property="MaxWidth" Value="340" />
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ToolTip">
+            <Border Background="{TemplateBinding Background}"
+                    BorderBrush="{TemplateBinding BorderBrush}"
+                    BorderThickness="{TemplateBinding BorderThickness}"
+                    CornerRadius="3"
+                    Padding="{TemplateBinding Padding}">
+              <ContentPresenter />
+            </Border>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <!-- Flat neutral dark surface containers matching SimHub -->
+    <Style x:Key="CardStyle" TargetType="Border">
+      <Setter Property="Background" Value="#2C2C2C" />
+      <Setter Property="BorderBrush" Value="#3D3D3D" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="3" />
+      <Setter Property="Padding" Value="14,12" />
+      <Setter Property="TextElement.Foreground" Value="#EBEBEB" />
+    </Style>
+
+    <Style x:Key="InsetTrayStyle" TargetType="Border">
+      <Setter Property="Background" Value="#222222" />
+      <Setter Property="BorderBrush" Value="#3A3A3A" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="3" />
+      <Setter Property="TextElement.Foreground" Value="#EBEBEB" />
+    </Style>
+
+    <Style x:Key="SectionTitleStyle" TargetType="TextBlock">
+      <Setter Property="Foreground" Value="#F2F2F2" />
+      <Setter Property="FontSize" Value="13" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+
+    <Style x:Key="FieldLabelStyle" TargetType="TextBlock">
+      <Setter Property="Foreground" Value="#A8A8A8" />
+      <Setter Property="FontSize" Value="11.5" />
+      <Setter Property="Margin" Value="0,0,0,4" />
+    </Style>
+
+    <Style x:Key="MutedTextStyle" TargetType="TextBlock">
+      <Setter Property="Foreground" Value="#909090" />
+      <Setter Property="FontSize" Value="11" />
+    </Style>
+
+    <Style x:Key="DividerStyle" TargetType="Border">
+      <Setter Property="BorderThickness" Value="0,1,0,0" />
+      <Setter Property="BorderBrush" Value="#3A3A3A" />
+      <Setter Property="Margin" Value="0,10,0,10" />
+    </Style>
+
+    <!-- Flat high-contrast DataGrid styling -->
+    <Style x:Key="FlatDataGridStyle" TargetType="DataGrid">
+      <Setter Property="Background" Value="#222222" />
+      <Setter Property="Foreground" Value="#EBEBEB" />
+      <Setter Property="RowBackground" Value="#242424" />
+      <Setter Property="AlternatingRowBackground" Value="#2A2A2A" />
+      <Setter Property="BorderBrush" Value="#3A3A3A" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="HorizontalGridLinesBrush" Value="#333333" />
+      <Setter Property="VerticalGridLinesBrush" Value="#333333" />
+      <Setter Property="ColumnHeaderStyle">
+        <Setter.Value>
+          <Style TargetType="DataGridColumnHeader">
+            <Setter Property="Background" Value="#2F2F2F" />
+            <Setter Property="Foreground" Value="#D8D8D8" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="FontSize" Value="11.5" />
+            <Setter Property="Padding" Value="8,6" />
+            <Setter Property="BorderBrush" Value="#3D3D3D" />
+            <Setter Property="BorderThickness" Value="0,0,0,1" />
+            <Setter Property="HorizontalContentAlignment" Value="Left" />
+          </Style>
+        </Setter.Value>
+      </Setter>
+      <Setter Property="CellStyle">
+        <Setter.Value>
+          <Style TargetType="DataGridCell">
+            <Setter Property="Foreground" Value="#EBEBEB" />
+            <Setter Property="Padding" Value="8,4" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Style.Triggers>
+              <Trigger Property="IsSelected" Value="True">
+                <Setter Property="Background" Value="#353535" />
+                <Setter Property="Foreground" Value="#FFFFFF" />
+              </Trigger>
+            </Style.Triggers>
+          </Style>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <!-- Active/inactive visual dimming triggers -->
+    <Style x:Key="UpshiftCardBodyStyle" TargetType="FrameworkElement">
+      <Setter Property="IsEnabled" Value="True" />
+      <Setter Property="Opacity" Value="1.0" />
+      <Style.Triggers>
+        <DataTrigger Binding="{Binding Settings.EnableUpshiftAlert}" Value="False">
+          <Setter Property="IsEnabled" Value="False" />
+          <Setter Property="Opacity" Value="0.38" />
+        </DataTrigger>
+      </Style.Triggers>
+    </Style>
+
+    <Style x:Key="DownshiftCardBodyStyle" TargetType="FrameworkElement">
+      <Setter Property="IsEnabled" Value="True" />
+      <Setter Property="Opacity" Value="1.0" />
+      <Style.Triggers>
+        <DataTrigger Binding="{Binding Settings.EnableDownshiftAlert}" Value="False">
+          <Setter Property="IsEnabled" Value="False" />
+          <Setter Property="Opacity" Value="0.38" />
+        </DataTrigger>
+      </Style.Triggers>
+    </Style>
+
+    <Style x:Key="SelectedAlertBodyStyle" TargetType="FrameworkElement">
+      <Setter Property="IsEnabled" Value="True" />
+      <Setter Property="Opacity" Value="1.0" />
+      <Style.Triggers>
+        <DataTrigger Binding="{Binding SelectedAdditionalAlert.IsEnabled}" Value="False">
+          <Setter Property="IsEnabled" Value="False" />
+          <Setter Property="Opacity" Value="0.38" />
+        </DataTrigger>
+      </Style.Triggers>
+    </Style>
+
+    <!-- Flat SimHub-matching selectable row for the Alerts list -->
+    <Style x:Key="AlertListItemStyle" TargetType="ListBoxItem">
+      <Setter Property="OverridesDefaultStyle" Value="True" />
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="Margin" Value="0,1" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ListBoxItem">
+            <Grid>
+              <Border x:Name="RowBg"
+                      Background="Transparent"
+                      CornerRadius="2"
+                      Padding="10,7,9,7">
+                <ContentPresenter />
+              </Border>
+              <Border x:Name="AccentBar"
+                      Width="2"
+                      HorizontalAlignment="Left"
+                      Margin="0,3,0,3"
+                      CornerRadius="1"
+                      Background="{Binding AccentColor, Converter={StaticResource ColorToBrush}}"
+                      Opacity="0"
+                      IsHitTestVisible="False" />
+            </Grid>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="RowBg" Property="Background" Value="#323232" />
+              </Trigger>
+              <Trigger Property="IsSelected" Value="True">
+                <Setter TargetName="RowBg" Property="Background" Value="#373737" />
+                <Setter TargetName="AccentBar" Property="Opacity" Value="1" />
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <Style x:Key="SynthSectionStyle" TargetType="FrameworkElement">
+      <Setter Property="IsEnabled" Value="True" />
+      <Setter Property="Opacity" Value="1.0" />
+      <Style.Triggers>
+        <DataTrigger Binding="{Binding HasCustomWav}" Value="True">
+          <Setter Property="IsEnabled" Value="False" />
+          <Setter Property="Opacity" Value="0.34" />
+        </DataTrigger>
+      </Style.Triggers>
+    </Style>
+
+    <Style x:Key="WavInputDimStyle" TargetType="FrameworkElement">
+      <Setter Property="Opacity" Value="1.0" />
+      <Style.Triggers>
+        <DataTrigger Binding="{Binding HasCustomWav}" Value="False">
+          <Setter Property="Opacity" Value="0.55" />
+        </DataTrigger>
+      </Style.Triggers>
+    </Style>
+
+    <Style x:Key="HpKnobStyle" TargetType="ui:RotaryKnobControl">
+      <Setter Property="IsEnabled" Value="True" />
+      <Setter Property="Opacity" Value="1.0" />
+      <Style.Triggers>
+        <DataTrigger Binding="{Binding HighPassEnabled}" Value="False">
+          <Setter Property="IsEnabled" Value="False" />
+          <Setter Property="Opacity" Value="0.34" />
+        </DataTrigger>
+      </Style.Triggers>
+    </Style>
+
+    <Style x:Key="LpKnobStyle" TargetType="ui:RotaryKnobControl">
+      <Setter Property="IsEnabled" Value="True" />
+      <Setter Property="Opacity" Value="1.0" />
+      <Style.Triggers>
+        <DataTrigger Binding="{Binding LowPassEnabled}" Value="False">
+          <Setter Property="IsEnabled" Value="False" />
+          <Setter Property="Opacity" Value="0.34" />
+        </DataTrigger>
+      </Style.Triggers>
+    </Style>
+
+    <Style x:Key="UpshiftRepeatSubStyle" TargetType="FrameworkElement">
+      <Setter Property="IsEnabled" Value="True" />
+      <Setter Property="Opacity" Value="1.0" />
+      <Style.Triggers>
+        <DataTrigger Binding="{Binding Settings.EnableUpshiftRepeat}" Value="False">
+          <Setter Property="IsEnabled" Value="False" />
+          <Setter Property="Opacity" Value="0.38" />
+        </DataTrigger>
+      </Style.Triggers>
+    </Style>
+
+    <Style x:Key="UpshiftRepeatMsStyle" TargetType="FrameworkElement">
+      <Setter Property="IsEnabled" Value="True" />
+      <Setter Property="Opacity" Value="1.0" />
+      <Style.Triggers>
+        <DataTrigger Binding="{Binding Settings.EnableUpshiftRepeat}" Value="False">
+          <Setter Property="IsEnabled" Value="False" />
+          <Setter Property="Opacity" Value="0.38" />
+        </DataTrigger>
+        <DataTrigger Binding="{Binding Settings.UseCarBlinkIntervalForUpshiftRepeat}" Value="True">
+          <Setter Property="IsEnabled" Value="False" />
+          <Setter Property="Opacity" Value="0.38" />
+        </DataTrigger>
+      </Style.Triggers>
+    </Style>
+
+    <Style x:Key="DownshiftRepeatMsStyle" TargetType="FrameworkElement">
+      <Setter Property="IsEnabled" Value="True" />
+      <Setter Property="Opacity" Value="1.0" />
+      <Style.Triggers>
+        <DataTrigger Binding="{Binding Settings.EnableDownshiftRepeat}" Value="False">
+          <Setter Property="IsEnabled" Value="False" />
+          <Setter Property="Opacity" Value="0.38" />
+        </DataTrigger>
+      </Style.Triggers>
+    </Style>
+
+    <Style x:Key="DecelSubStyle" TargetType="FrameworkElement">
+      <Setter Property="IsEnabled" Value="True" />
+      <Setter Property="Opacity" Value="1.0" />
+      <Style.Triggers>
+        <DataTrigger Binding="{Binding Settings.RequireDecelerationForDownshift}" Value="False">
+          <Setter Property="IsEnabled" Value="False" />
+          <Setter Property="Opacity" Value="0.38" />
+        </DataTrigger>
+      </Style.Triggers>
+    </Style>
+
+    <Style x:Key="DownshiftMarginStyle" TargetType="FrameworkElement">
+      <Setter Property="IsEnabled" Value="True" />
+      <Setter Property="Opacity" Value="1.0" />
+      <Style.Triggers>
+        <DataTrigger Binding="{Binding SelectedCarConfig.DownshiftMode}" Value="{x:Static settings:DownshiftCalculationMode.RedlinePercentage}">
+          <Setter Property="IsEnabled" Value="False" />
+          <Setter Property="Opacity" Value="0.38" />
+        </DataTrigger>
+      </Style.Triggers>
+    </Style>
+
+    <Style x:Key="LiveDotStyle" TargetType="Ellipse">
+      <Setter Property="Fill" Value="#686868" />
+      <Style.Triggers>
+        <DataTrigger Binding="{Binding IsLiveTelemetryActive}" Value="True">
+          <Setter Property="Fill" Value="#3FB950" />
+        </DataTrigger>
+      </Style.Triggers>
+    </Style>
+
+    <Color x:Key="UpshiftAccentColor">#29A8DF</Color>
+    <Color x:Key="DownshiftAccentColor">#E08A3C</Color>
+
+    <!-- Flat segmented selector button for beep count (1-4) -->
+    <Style x:Key="BeepCountButtonStyle" TargetType="ToggleButton">
+      <Setter Property="OverridesDefaultStyle" Value="True" />
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="Focusable" Value="False" />
+      <Setter Property="MinHeight" Value="20" />
+      <Setter Property="MinWidth" Value="24" />
+      <Setter Property="BorderBrush" Value="{Binding Tag, RelativeSource={RelativeSource AncestorType=ContentControl}, Converter={StaticResource ColorToBrush}}" />
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ToggleButton">
+            <Grid>
+              <Border x:Name="Pill"
+                      Background="Transparent"
+                      CornerRadius="2"
+                      Padding="7,0">
+                <TextBlock x:Name="LabelText"
+                           Text="{TemplateBinding Content}"
+                           FontSize="11.5"
+                           FontWeight="SemiBold"
+                           Foreground="#A0A0A0"
+                           HorizontalAlignment="Center"
+                           VerticalAlignment="Center" />
+              </Border>
+              <Border x:Name="ActiveRing"
+                      BorderBrush="{TemplateBinding BorderBrush}"
+                      BorderThickness="1"
+                      CornerRadius="2"
+                      Opacity="0"
+                      IsHitTestVisible="False" />
+            </Grid>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="Pill" Property="Background" Value="#303030" />
+                <Setter TargetName="LabelText" Property="Foreground" Value="#F0F0F0" />
+              </Trigger>
+              <Trigger Property="IsChecked" Value="True">
+                <Setter TargetName="Pill" Property="Background" Value="#343434" />
+                <Setter TargetName="ActiveRing" Property="Opacity" Value="1" />
+                <Setter TargetName="LabelText" Property="Foreground" Value="#FFFFFF" />
+                <Setter TargetName="LabelText" Property="FontWeight" Value="Bold" />
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <!-- Shared synthesizer + filter + 5-knob + WAV template for Upshift & Downshift cards -->
+    <DataTemplate x:Key="AlertSynthTemplate">
+      <StackPanel>
+        <!-- Volume -->
+        <Grid Margin="0,0,0,10">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="54" />
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="40" />
+          </Grid.ColumnDefinitions>
+          <TextBlock Grid.Column="0" Text="Volume" Foreground="#B8B8B8" VerticalAlignment="Center" />
+          <Slider Grid.Column="1" Minimum="0" Maximum="1" TickFrequency="0.05"
+                  Value="{Binding Volume}" VerticalAlignment="Center" Margin="0,0,6,0" />
+          <TextBlock Grid.Column="2" Text="{Binding Volume, StringFormat={}{0:P0}}"
+                     Foreground="#E5E5E5" TextAlignment="Right" VerticalAlignment="Center" />
+        </Grid>
+
+        <!-- Synthesized Tone Section (dims & disables when WAV loaded) -->
+        <StackPanel Style="{StaticResource SynthSectionStyle}">
+          <!-- Row 1: Waveform | Beeps (1-4) | Gap (ms) when Beeps > 1 -->
+          <Grid Margin="0,0,0,8">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="8" />
+              <ColumnDefinition Width="Auto" />
+              <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+              <RowDefinition Height="Auto" />
+              <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <TextBlock Grid.Row="0" Grid.Column="0" Text="Waveform" Style="{StaticResource FieldLabelStyle}" />
+            <ComboBox Grid.Row="1" Grid.Column="0"
+                      ItemsSource="{Binding DataContext.ToneWaveforms, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                      SelectedItem="{Binding Waveform}" />
+
+            <TextBlock Grid.Row="0" Grid.Column="2" Text="Beeps" Style="{StaticResource FieldLabelStyle}" />
+            <Border Grid.Row="1" Grid.Column="2"
+                    Style="{StaticResource InsetTrayStyle}"
+                    Padding="2"
+                    VerticalAlignment="Stretch"
+                    ToolTip="Number of sequential beeps per alert (1–4). Waveform, envelope, and HP/LP filters apply to all beeps.">
+              <UniformGrid Rows="1" Columns="4">
+                <ToggleButton Style="{StaticResource BeepCountButtonStyle}" Content="1" Tag="1"
+                              IsChecked="{Binding BeepCount, Converter={StaticResource IntEquals}, ConverterParameter=1, Mode=OneWay}"
+                              Click="BeepCount_Click" />
+                <ToggleButton Style="{StaticResource BeepCountButtonStyle}" Content="2" Tag="2"
+                              IsChecked="{Binding BeepCount, Converter={StaticResource IntEquals}, ConverterParameter=2, Mode=OneWay}"
+                              Click="BeepCount_Click" />
+                <ToggleButton Style="{StaticResource BeepCountButtonStyle}" Content="3" Tag="3"
+                              IsChecked="{Binding BeepCount, Converter={StaticResource IntEquals}, ConverterParameter=3, Mode=OneWay}"
+                              Click="BeepCount_Click" />
+                <ToggleButton Style="{StaticResource BeepCountButtonStyle}" Content="4" Tag="4"
+                              IsChecked="{Binding BeepCount, Converter={StaticResource IntEquals}, ConverterParameter=4, Mode=OneWay}"
+                              Click="BeepCount_Click" />
+              </UniformGrid>
+            </Border>
+
+            <TextBlock Grid.Row="0" Grid.Column="3" Text="Gap (ms)" Style="{StaticResource FieldLabelStyle}"
+                       Margin="8,0,0,4"
+                       Visibility="{Binding HasMultipleBeeps, Converter={StaticResource BoolToVis}}" />
+            <TextBox Grid.Row="1" Grid.Column="3" Width="56" Margin="8,0,0,0"
+                     Visibility="{Binding HasMultipleBeeps, Converter={StaticResource BoolToVis}}"
+                     Text="{Binding BeepGapMs, UpdateSourceTrigger=LostFocus}"
+                     LostFocus="NumericOrPitchTextBox_LostFocus"
+                     PreviewKeyDown="PitchOrGapTextBox_PreviewKeyDown"
+                     ToolTip="Silence between consecutive beeps in milliseconds (0–500 ms)." />
+          </Grid>
+
+          <!-- Row 2: Pitch inputs (1 to 4 boxes in a single compact row) -->
+          <Grid Margin="0,0,0,10">
+            <Grid.RowDefinitions>
+              <RowDefinition Height="Auto" />
+              <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <DockPanel Grid.Row="0" Margin="0,0,0,4">
+              <TextBlock DockPanel.Dock="Right" Text="Hz / note (A#3, E4) · *2 /2"
+                         Foreground="#8C8C8C" FontSize="10.5" VerticalAlignment="Center" />
+              <TextBlock Text="Pitch" Style="{StaticResource FieldLabelStyle}" Margin="0" />
+            </DockPanel>
+
+            <UniformGrid Grid.Row="1" Rows="1" Margin="-3,0,-3,0">
+              <TextBox Margin="3,0"
+                       Text="{Binding Beep1PitchText, UpdateSourceTrigger=LostFocus}"
+                       LostFocus="NumericOrPitchTextBox_LostFocus"
+                       PreviewKeyDown="PitchOrGapTextBox_PreviewKeyDown"
+                       ToolTip="Beep 1 pitch — enter Hz (e.g. 440), a note name (e.g. A#3, E4), or type *2 / /2 after the pitch to double or halve it." />
+              <TextBox Margin="3,0"
+                       Visibility="{Binding ShowBeep2, Converter={StaticResource BoolToVis}}"
+                       Text="{Binding Beep2PitchText, UpdateSourceTrigger=LostFocus}"
+                       LostFocus="NumericOrPitchTextBox_LostFocus"
+                       PreviewKeyDown="PitchOrGapTextBox_PreviewKeyDown"
+                       ToolTip="Beep 2 pitch — enter Hz (e.g. 440), a note name (e.g. A#3, E4), or type *2 / /2 after the pitch to double or halve it." />
+              <TextBox Margin="3,0"
+                       Visibility="{Binding ShowBeep3, Converter={StaticResource BoolToVis}}"
+                       Text="{Binding Beep3PitchText, UpdateSourceTrigger=LostFocus}"
+                       LostFocus="NumericOrPitchTextBox_LostFocus"
+                       PreviewKeyDown="PitchOrGapTextBox_PreviewKeyDown"
+                       ToolTip="Beep 3 pitch — enter Hz (e.g. 440), a note name (e.g. A#3, E4), or type *2 / /2 after the pitch to double or halve it." />
+              <TextBox Margin="3,0"
+                       Visibility="{Binding ShowBeep4, Converter={StaticResource BoolToVis}}"
+                       Text="{Binding Beep4PitchText, UpdateSourceTrigger=LostFocus}"
+                       LostFocus="NumericOrPitchTextBox_LostFocus"
+                       PreviewKeyDown="PitchOrGapTextBox_PreviewKeyDown"
+                       ToolTip="Beep 4 pitch — enter Hz (e.g. 440), a note name (e.g. A#3, E4), or type *2 / /2 after the pitch to double or halve it." />
+            </UniformGrid>
+          </Grid>
+
+          <!-- Envelope + Filter Side-by-Side -->
+          <Grid Margin="0,0,0,8">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="8" />
+              <ColumnDefinition Width="154" />
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+              <RowDefinition Height="Auto" />
+              <RowDefinition Height="114" />
+            </Grid.RowDefinitions>
+
+            <TextBlock Grid.Row="0" Grid.Column="0" Text="Envelope" Style="{StaticResource FieldLabelStyle}" FontWeight="SemiBold" />
+            <TextBlock Grid.Row="0" Grid.Column="2" Text="Filter" Style="{StaticResource FieldLabelStyle}" FontWeight="SemiBold" />
+
+            <ui:AdsrEnvelopeControl Grid.Row="1" Grid.Column="0"
+                                    AccentColor="{Binding Tag, RelativeSource={RelativeSource AncestorType=ContentControl}}"
+                                    DurationMs="{Binding DurationMs}"
+                                    AttackMs="{Binding AttackMs, Mode=TwoWay}"
+                                    DecayMs="{Binding DecayMs, Mode=TwoWay}"
+                                    SustainLevel="{Binding SustainLevel, Mode=TwoWay}"
+                                    ReleaseMs="{Binding ReleaseMs, Mode=TwoWay}" />
+
+            <Border Grid.Row="1" Grid.Column="2"
+                    Style="{StaticResource InsetTrayStyle}"
+                    Padding="4,6"
+                    ToolTip="2nd-order Butterworth High-Pass (HP) and Low-Pass (LP) filters applied to all beeps.">
+              <Grid>
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*" />
+                  <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                  <RowDefinition Height="Auto" />
+                  <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <CheckBox Grid.Row="0" Grid.Column="0" Content="HP" FontSize="11" FontWeight="SemiBold" MinHeight="0"
+                          Foreground="#DCDCDC" HorizontalAlignment="Center" Margin="0,0,0,4"
+                          IsChecked="{Binding HighPassEnabled}" />
+                <CheckBox Grid.Row="0" Grid.Column="1" Content="LP" FontSize="11" FontWeight="SemiBold" MinHeight="0"
+                          Foreground="#DCDCDC" HorizontalAlignment="Center" Margin="0,0,0,4"
+                          IsChecked="{Binding LowPassEnabled}" />
+
+                <ui:RotaryKnobControl Grid.Row="1" Grid.Column="0"
+                                      Style="{StaticResource HpKnobStyle}"
+                                      AccentColor="{Binding Tag, RelativeSource={RelativeSource AncestorType=ContentControl}}"
+                                      DialSize="30" VerticalAlignment="Center"
+                                      Minimum="20" Maximum="12000" DefaultValue="80" Step="1"
+                                      IsLogarithmic="True" Unit="Hz"
+                                      Value="{Binding HighPassHz, Mode=TwoWay}" />
+                <ui:RotaryKnobControl Grid.Row="1" Grid.Column="1"
+                                      Style="{StaticResource LpKnobStyle}"
+                                      AccentColor="{Binding Tag, RelativeSource={RelativeSource AncestorType=ContentControl}}"
+                                      DialSize="30" VerticalAlignment="Center"
+                                      Minimum="100" Maximum="16000" DefaultValue="8000" Step="1"
+                                      IsLogarithmic="True" Unit="Hz"
+                                      Value="{Binding LowPassHz, Mode=TwoWay}" />
+              </Grid>
+            </Border>
+          </Grid>
+
+          <!-- Flat Neutral Synth Tray for 5 Knobs -->
+          <Border Style="{StaticResource InsetTrayStyle}" Padding="4,7">
+            <UniformGrid Columns="5">
+              <ui:RotaryKnobControl Label="Attack" Unit="ms" DialSize="32"
+                                    AccentColor="{Binding Tag, RelativeSource={RelativeSource AncestorType=ContentControl}}"
+                                    Minimum="0" Maximum="500" DefaultValue="5" Step="1"
+                                    Value="{Binding AttackMs, Mode=TwoWay}" />
+              <ui:RotaryKnobControl Label="Decay" Unit="ms" DialSize="32"
+                                    AccentColor="{Binding Tag, RelativeSource={RelativeSource AncestorType=ContentControl}}"
+                                    Minimum="0" Maximum="500" DefaultValue="15" Step="1"
+                                    Value="{Binding DecayMs, Mode=TwoWay}" />
+              <ui:RotaryKnobControl Label="Sustain" Unit="%" DialSize="32"
+                                    AccentColor="{Binding Tag, RelativeSource={RelativeSource AncestorType=ContentControl}}"
+                                    Minimum="0" Maximum="1" DefaultValue="0.85" Step="0.01"
+                                    Value="{Binding SustainLevel, Mode=TwoWay}" />
+              <ui:RotaryKnobControl Label="Release" Unit="ms" DialSize="32"
+                                    AccentColor="{Binding Tag, RelativeSource={RelativeSource AncestorType=ContentControl}}"
+                                    Minimum="0" Maximum="500" DefaultValue="15" Step="1"
+                                    Value="{Binding ReleaseMs, Mode=TwoWay}" />
+              <ui:RotaryKnobControl Label="Duration" Unit="ms" DialSize="32"
+                                    AccentColor="{Binding Tag, RelativeSource={RelativeSource AncestorType=ContentControl}}"
+                                    Minimum="15" Maximum="2000" DefaultValue="{Binding DefaultDurationMs}" Step="1"
+                                    Value="{Binding DurationMs, Mode=TwoWay}" />
+            </UniformGrid>
+          </Border>
+        </StackPanel>
+
+        <Border Style="{StaticResource DividerStyle}" />
+
+        <!-- Custom WAV Override -->
+        <DockPanel>
+          <Grid DockPanel.Dock="Top" Style="{StaticResource WavInputDimStyle}">
+            <TextBlock Text="Custom WAV" Style="{StaticResource FieldLabelStyle}" />
+          </Grid>
+          <styles:SHButtonSecondary DockPanel.Dock="Right" Content="Clear" Padding="10,4" Margin="6,0,0,0" VerticalAlignment="Center"
+                                    IsEnabled="{Binding HasCustomWav}" Click="ClearWav_Click" />
+          <styles:SHButtonSecondary DockPanel.Dock="Right" Content="Browse..." Padding="10,4" Margin="6,0,0,0" VerticalAlignment="Center"
+                                    Click="BrowseWav_Click" />
+          <Grid Style="{StaticResource WavInputDimStyle}">
+            <TextBox Text="{Binding WavFilePath, UpdateSourceTrigger=LostFocus}"
+                     LostFocus="NumericOrPitchTextBox_LostFocus"
+                     PreviewKeyDown="PitchOrGapTextBox_PreviewKeyDown" />
+          </Grid>
+        </DockPanel>
+      </StackPanel>
+    </DataTemplate>
+  </UserControl.Resources>
+
+  <DockPanel Margin="12">
+    <!-- Flat Live Telemetry Header Strip -->
+    <Border DockPanel.Dock="Top" Style="{StaticResource InsetTrayStyle}" Padding="12,8" Margin="0,0,0,10">
+      <Grid>
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="Auto" />
+          <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+
+        <!-- Status Dot + Active Car (+ brief preset feedback) -->
+        <DockPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,12,0" LastChildFill="True">
+          <Ellipse DockPanel.Dock="Left" Width="8" Height="8" VerticalAlignment="Center" Margin="0,0,8,0" Style="{StaticResource LiveDotStyle}" />
+          <TextBlock DockPanel.Dock="Left" Text="{Binding LiveCarDisplay}" Foreground="#EBEBEB" FontWeight="SemiBold" FontSize="12.5"
+                     VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+          <TextBlock Text="{Binding PresetStatusMessage}"
+                     Visibility="{Binding HasPresetStatus, Converter={StaticResource BoolToVis}}"
+                     Foreground="#3FB950" FontSize="11.5" Margin="10,0,0,0"
+                     VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+        </DockPanel>
+
+        <!-- Compact Telemetry Metrics -->
+        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,12,0">
+          <StackPanel Margin="0,0,12,0">
+            <TextBlock Text="GEAR" FontSize="9.5" Foreground="#8C8C8C" HorizontalAlignment="Center" />
+            <TextBlock Text="{Binding LiveGearDisplay}" FontSize="13" FontWeight="SemiBold" Foreground="#F0F0F0" HorizontalAlignment="Center" />
+          </StackPanel>
+          <Border Width="1" Background="#3A3A3A" Margin="0,2,12,2" />
+          <StackPanel Margin="0,0,12,0" MinWidth="44">
+            <TextBlock Text="RPM" FontSize="9.5" Foreground="#8C8C8C" HorizontalAlignment="Center" />
+            <TextBlock Text="{Binding LiveRpmDisplay}" FontSize="13" FontWeight="SemiBold" Foreground="#F0F0F0" HorizontalAlignment="Center" />
+          </StackPanel>
+          <Border Width="1" Background="#3A3A3A" Margin="0,2,12,2" />
+          <StackPanel Margin="0,0,12,0" MinWidth="44">
+            <TextBlock Text="UPSHIFT" FontSize="9.5" Foreground="#29A8DF" HorizontalAlignment="Center" />
+            <TextBlock Text="{Binding LiveUpshiftDisplay}" FontSize="13" FontWeight="SemiBold" Foreground="#29A8DF" HorizontalAlignment="Center" />
+          </StackPanel>
+          <Border Width="1" Background="#3A3A3A" Margin="0,2,12,2" />
+          <StackPanel MinWidth="44">
+            <TextBlock Text="DOWNSHIFT" FontSize="9.5" Foreground="#E08A3C" HorizontalAlignment="Center" />
+            <TextBlock Text="{Binding LiveDownshiftDisplay}" FontSize="13" FontWeight="SemiBold" Foreground="#E08A3C" HorizontalAlignment="Center" />
+          </StackPanel>
+        </StackPanel>
+
+        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+          <styles:SHButtonSecondary Content="Import" Padding="10,5" Margin="0,0,6,0" VerticalAlignment="Center"
+                                    Click="ImportPreset_Click"
+                                    ToolTip="Import a Tone Alerts preset (.json) — loads all sound configs, alert toggles, trigger/repeat, and suppression settings while keeping your output device and per-car ratios untouched." />
+          <styles:SHButtonSecondary Content="Export" Padding="10,5" Margin="0,0,8,0" VerticalAlignment="Center"
+                                    Click="ExportPreset_Click"
+                                    ToolTip="Export all current sound configs, alert toggles, trigger/repeat, and suppression settings to a shareable .json preset file." />
+          <styles:SHButtonPrimary Content="Apply &amp; Save" Padding="14,5" Margin="0" VerticalAlignment="Center" Click="ApplySave_Click" />
+        </StackPanel>
+      </Grid>
+    </Border>
+
+    <styles:SHTabControl x:Name="MainTabControl" SelectionChanged="MainTabControl_SelectionChanged">
+      <!-- TAB 1: Shifting (Upshift/Downshift Sound, Behavior & Suppression) -->
+      <styles:SHTabItem Header="Shifting">
+        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+          <StackPanel Margin="0,12,4,8" MaxWidth="1040" HorizontalAlignment="Stretch">
+
+            <!-- Output Device & Master Volume Bar -->
+            <Border Style="{StaticResource CardStyle}" Margin="0,0,0,12">
+              <Grid>
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="Auto" />
+                  <ColumnDefinition Width="*" />
+                  <ColumnDefinition Width="Auto" />
+                  <ColumnDefinition Width="20" />
+                  <ColumnDefinition Width="Auto" />
+                  <ColumnDefinition Width="150" />
+                  <ColumnDefinition Width="38" />
+                </Grid.ColumnDefinitions>
+
+                <TextBlock Grid.Column="0" Text="Output" Foreground="#DCDCDC" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,10,0" />
+                <ComboBox Grid.Column="1"
+                          ItemsSource="{Binding AudioDevices}"
+                          DisplayMemberPath="Name"
+                          SelectedValuePath="Id"
+                          SelectedValue="{Binding Settings.AudioOutputDeviceId}"
+                          Margin="0,0,6,0" />
+                <styles:SHButtonSecondary Grid.Column="2" Content="Refresh" Padding="10,4" Margin="0" VerticalAlignment="Center" Click="RefreshDevices_Click" />
+
+                <Border Grid.Column="3" Width="1" Background="#3E3E3E" HorizontalAlignment="Center" Margin="0,2" />
+
+                <TextBlock Grid.Column="4" Text="Master" Foreground="#DCDCDC" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,8,0" />
+                <Slider Grid.Column="5" Minimum="0" Maximum="1" TickFrequency="0.05"
+                        Value="{Binding Settings.MasterVolume}" VerticalAlignment="Center" Margin="0,0,6,0" />
+                <TextBlock Grid.Column="6" Text="{Binding Settings.MasterVolume, StringFormat={}{0:P0}}"
+                           Foreground="#F0F0F0" FontWeight="SemiBold" TextAlignment="Right" VerticalAlignment="Center" />
+              </Grid>
+            </Border>
+
+            <!-- Upshift & Downshift Alert Cards Side-by-Side -->
+            <Grid Margin="0,0,0,12">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="12" />
+                <ColumnDefinition Width="*" />
+              </Grid.ColumnDefinitions>
+
+              <!-- Upshift Card -->
+              <Border Grid.Column="0" Style="{StaticResource CardStyle}">
+                <StackPanel>
+                  <DockPanel Margin="0,0,0,10">
+                    <styles:SHButtonSecondary DockPanel.Dock="Right" Content="Test" Padding="14,4" Margin="0" VerticalAlignment="Center" Click="TestUpshift_Click" />
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                      <Ellipse Width="8" Height="8" Fill="#29A8DF" VerticalAlignment="Center" Margin="0,0,8,0" />
+                      <CheckBox Content="Upshift" IsChecked="{Binding Settings.EnableUpshiftAlert}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" />
+                    </StackPanel>
+                  </DockPanel>
+
+                  <ContentControl Style="{StaticResource UpshiftCardBodyStyle}"
+                                  Content="{Binding Settings.UpshiftAudio}"
+                                  ContentTemplate="{StaticResource AlertSynthTemplate}"
+                                  Tag="{StaticResource UpshiftAccentColor}" />
+                </StackPanel>
+              </Border>
+
+              <!-- Downshift Card -->
+              <Border Grid.Column="2" Style="{StaticResource CardStyle}">
+                <StackPanel>
+                  <DockPanel Margin="0,0,0,10">
+                    <styles:SHButtonSecondary DockPanel.Dock="Right" Content="Test" Padding="14,4" Margin="0" VerticalAlignment="Center" Click="TestDownshift_Click" />
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                      <Ellipse Width="8" Height="8" Fill="#E08A3C" VerticalAlignment="Center" Margin="0,0,8,0" />
+                      <CheckBox Content="Downshift" IsChecked="{Binding Settings.EnableDownshiftAlert}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" />
+                    </StackPanel>
+                  </DockPanel>
+
+                  <ContentControl Style="{StaticResource DownshiftCardBodyStyle}"
+                                  Content="{Binding Settings.DownshiftAudio}"
+                                  ContentTemplate="{StaticResource AlertSynthTemplate}"
+                                  Tag="{StaticResource DownshiftAccentColor}" />
+                </StackPanel>
+              </Border>
+            </Grid>
+
+            <!-- Behavior & Suppression Cards Side-by-Side -->
+            <Grid>
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="12" />
+                <ColumnDefinition Width="*" />
+              </Grid.ColumnDefinitions>
+
+              <!-- Behavior Card -->
+              <Border Grid.Column="0" Style="{StaticResource CardStyle}">
+                <StackPanel>
+                  <TextBlock Text="Trigger &amp; Repeat" Style="{StaticResource SectionTitleStyle}" Margin="0,0,0,10" />
+
+                  <Grid Margin="0,0,0,2">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="*" />
+                      <ColumnDefinition Width="10" />
+                      <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                      <RowDefinition Height="Auto" />
+                      <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <TextBlock Grid.Row="0" Grid.Column="0" Text="Hysteresis (RPM)" Style="{StaticResource FieldLabelStyle}" />
+                    <TextBlock Grid.Row="0" Grid.Column="2" Text="Post-Shift Cooldown (ms)" Style="{StaticResource FieldLabelStyle}" />
+
+                    <TextBox Grid.Row="1" Grid.Column="0" Text="{Binding Settings.HysteresisRpm, UpdateSourceTrigger=LostFocus}" />
+                    <TextBox Grid.Row="1" Grid.Column="2" Text="{Binding Settings.PostShiftCooldownMs, UpdateSourceTrigger=LostFocus}" />
+                  </Grid>
+
+                  <Border Style="{StaticResource DividerStyle}" />
+
+                  <!-- Repeat Controls -->
+                  <Grid Margin="0,0,0,4">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="*" />
+                      <ColumnDefinition Width="78" />
+                    </Grid.ColumnDefinitions>
+                    <CheckBox Grid.Column="0" Content="Repeat upshift if unshifted (ms)"
+                              IsChecked="{Binding Settings.EnableUpshiftRepeat}" VerticalAlignment="Center" />
+                    <Grid Grid.Column="1" Style="{StaticResource UpshiftRepeatMsStyle}">
+                      <TextBox Text="{Binding Settings.UpshiftRepeatIntervalMs, UpdateSourceTrigger=LostFocus}" />
+                    </Grid>
+                  </Grid>
+
+                  <Grid Style="{StaticResource UpshiftRepeatSubStyle}" Margin="20,0,0,8">
+                    <CheckBox Content="Use car JSON redlineBlinkInterval"
+                              IsChecked="{Binding Settings.UseCarBlinkIntervalForUpshiftRepeat}" />
+                  </Grid>
+
+                  <Grid>
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="*" />
+                      <ColumnDefinition Width="78" />
+                    </Grid.ColumnDefinitions>
+                    <CheckBox Grid.Column="0" Content="Repeat downshift if unshifted (ms)"
+                              IsChecked="{Binding Settings.EnableDownshiftRepeat}" VerticalAlignment="Center" />
+                    <Grid Grid.Column="1" Style="{StaticResource DownshiftRepeatMsStyle}">
+                      <TextBox Text="{Binding Settings.DownshiftRepeatIntervalMs, UpdateSourceTrigger=LostFocus}" />
+                    </Grid>
+                  </Grid>
+
+                  <Border Style="{StaticResource DividerStyle}" />
+
+                  <!-- Deceleration Gate -->
+                  <CheckBox Content="Require braking or deceleration for downshift"
+                            IsChecked="{Binding Settings.RequireDecelerationForDownshift}" Margin="0,0,0,8" />
+
+                  <Grid Style="{StaticResource DecelSubStyle}">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="*" />
+                      <ColumnDefinition Width="8" />
+                      <ColumnDefinition Width="*" />
+                      <ColumnDefinition Width="8" />
+                      <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                      <RowDefinition Height="Auto" />
+                      <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <TextBlock Grid.Row="0" Grid.Column="0" Text="Min Brake (%)" Style="{StaticResource FieldLabelStyle}" />
+                    <TextBlock Grid.Row="0" Grid.Column="2" Text="Max Throttle (%)" Style="{StaticResource FieldLabelStyle}" />
+                    <TextBlock Grid.Row="0" Grid.Column="4" Text="Min Drop (RPM/s)" Style="{StaticResource FieldLabelStyle}" />
+
+                    <TextBox Grid.Row="1" Grid.Column="0" Text="{Binding Settings.MinBrakePercentForDownshift, UpdateSourceTrigger=LostFocus}" />
+                    <TextBox Grid.Row="1" Grid.Column="2" Text="{Binding Settings.MaxThrottlePercentForDownshift, UpdateSourceTrigger=LostFocus}" />
+                    <TextBox Grid.Row="1" Grid.Column="4" Text="{Binding Settings.MinRpmDropPerSecond, UpdateSourceTrigger=LostFocus}" />
+                  </Grid>
+                </StackPanel>
+              </Border>
+
+              <!-- Suppression & Performance Card -->
+              <Border Grid.Column="2" Style="{StaticResource CardStyle}"
+                      ToolTipService.InitialShowDelay="200"
+                      ToolTipService.ShowDuration="20000">
+                <StackPanel>
+                  <TextBlock Text="Suppression &amp; Performance" Style="{StaticResource SectionTitleStyle}" Margin="0,0,0,10" />
+
+                  <UniformGrid Columns="2" Margin="0,0,0,2">
+                    <CheckBox Content="iRacing only" IsChecked="{Binding Settings.OnlyActiveInIRacing}" Margin="0,4,8,4" />
+                    <CheckBox Content="Mute in Pit Lane" IsChecked="{Binding Settings.SuppressInPitLane}" Margin="0,4,0,4" />
+                    <CheckBox Content="Mute in Neutral (N)" IsChecked="{Binding Settings.SuppressInNeutral}" Margin="0,4,8,4" />
+                    <CheckBox Content="Mute in Reverse (R)" IsChecked="{Binding Settings.SuppressInReverse}" Margin="0,4,0,4" />
+                    <CheckBox Content="Mute Upshift in Top Gear" IsChecked="{Binding Settings.SuppressUpshiftInTopGear}" Margin="0,4,8,4" />
+                    <CheckBox Content="Mute Downshift in 1st" IsChecked="{Binding Settings.SuppressDownshiftInFirstGear}" Margin="0,4,0,4" />
+                  </UniformGrid>
+
+                  <Border Style="{StaticResource DividerStyle}" />
+
+                  <Grid>
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="*" />
+                      <ColumnDefinition Width="90" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Grid.Column="0" Text="Minimum Active Speed (km/h)" Foreground="#D0D0D0" VerticalAlignment="Center" />
+                    <TextBox Grid.Column="1" Text="{Binding Settings.MinActiveSpeedKmh, UpdateSourceTrigger=LostFocus}" />
+                  </Grid>
+
+                  <Border Style="{StaticResource DividerStyle}" />
+
+                  <Grid Background="Transparent">
+                    <Grid.ToolTip>
+                      <StackPanel>
+                        <TextBlock Text="Telemetry Refresh Rate" FontWeight="Bold" Margin="0,0,0,4" />
+                        <TextBlock Text="Controls how frequently telemetry frames are evaluated while driving (SimHub calls plugins up to 60 times/sec)." TextWrapping="Wrap" Margin="0,0,0,4" />
+                        <TextBlock Text="Lowering from 60 Hz to 30 Hz cuts plugin CPU, lock, and allocation overhead in half when running many SimHub plugins, while adding only ~8 ms of average beep latency. Gear ratio learning and shift analysis automatically adapt to both rates." TextWrapping="Wrap" Foreground="#C4C4C4" />
+                      </StackPanel>
+                    </Grid.ToolTip>
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="*" />
+                      <ColumnDefinition Width="200" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Grid.Column="0" Text="Telemetry Refresh Rate" Foreground="#D0D0D0" VerticalAlignment="Center" />
+                    <ComboBox Grid.Column="1"
+                              ItemsSource="{Binding RefreshRates}"
+                              DisplayMemberPath="DisplayName"
+                              SelectedValuePath="Value"
+                              SelectedValue="{Binding Settings.TelemetryRefreshRateHz}" />
+                  </Grid>
+                </StackPanel>
+              </Border>
+            </Grid>
+
+          </StackPanel>
+        </ScrollViewer>
+      </styles:SHTabItem>
+
+      <!-- TAB 2: Alerts (Pit Limiter, Pit Stop Release, ABS, Sector & Lap Pace) -->
+      <styles:SHTabItem Header="Alerts">
+        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+          <Grid Margin="0,12,4,8" MaxWidth="1040" HorizontalAlignment="Stretch"
+                ToolTipService.InitialShowDelay="200"
+                ToolTipService.ShowDuration="20000">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="278" />
+              <ColumnDefinition Width="12" />
+              <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <!-- Left Column: Compact Alert Selector List + Shared Trigger Options -->
+            <StackPanel Grid.Column="0">
+              <Border Style="{StaticResource CardStyle}" Padding="10,10" Margin="0,0,0,12">
+                <StackPanel>
+                  <TextBlock Text="Alerts" Style="{StaticResource SectionTitleStyle}" Margin="4,0,0,8" />
+
+                  <ListBox ItemsSource="{Binding AdditionalAlerts}"
+                           SelectedItem="{Binding SelectedAdditionalAlert}"
+                           ItemContainerStyle="{StaticResource AlertListItemStyle}"
+                           Background="Transparent"
+                           BorderThickness="0"
+                           Padding="0"
+                           ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                           ScrollViewer.VerticalScrollBarVisibility="Disabled">
+                    <ListBox.ItemTemplate>
+                      <DataTemplate>
+                        <DockPanel LastChildFill="True">
+                          <CheckBox DockPanel.Dock="Left"
+                                    IsChecked="{Binding IsEnabled}"
+                                    VerticalAlignment="Center"
+                                    Margin="0,0,8,0" />
+                          <TextBlock DockPanel.Dock="Right"
+                                     Text="{Binding SummaryBadge}"
+                                     Foreground="#8C8C8C"
+                                     FontSize="10.5"
+                                     VerticalAlignment="Center"
+                                     Margin="8,0,0,0" />
+                          <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Ellipse Width="7" Height="7"
+                                     Fill="{Binding AccentColor, Converter={StaticResource ColorToBrush}}"
+                                     VerticalAlignment="Center"
+                                     Margin="0,0,7,0" />
+                            <TextBlock Text="{Binding Title}"
+                                       Foreground="#EBEBEB"
+                                       FontSize="12"
+                                       VerticalAlignment="Center"
+                                       TextTrimming="CharacterEllipsis" />
+                          </StackPanel>
+                        </DockPanel>
+                      </DataTemplate>
+                    </ListBox.ItemTemplate>
+                  </ListBox>
+                </StackPanel>
+              </Border>
+
+              <!-- Alert Trigger Options -->
+              <Border Style="{StaticResource CardStyle}">
+                <StackPanel>
+                  <TextBlock Text="Alert Options" Style="{StaticResource SectionTitleStyle}" Margin="0,0,0,10" />
+
+                  <StackPanel Margin="0,0,0,2" Background="Transparent">
+                    <StackPanel.ToolTip>
+                      <StackPanel>
+                        <TextBlock Text="Sector &amp; Lap Pace Comparison" FontWeight="Bold" Margin="0,0,0,4" />
+                        <TextBlock Text="• Session Best: Compares each valid sector and lap against your fastest sector/lap so far this session." TextWrapping="Wrap" Margin="0,0,0,4" />
+                        <TextBlock Text="• Previous Lap: Compares each valid sector and lap against the immediately preceding valid lap." TextWrapping="Wrap" />
+                      </StackPanel>
+                    </StackPanel.ToolTip>
+                    <TextBlock Text="Pace Comparison" Style="{StaticResource FieldLabelStyle}" />
+                    <ComboBox ItemsSource="{Binding PaceComparisonModes}"
+                              DisplayMemberPath="DisplayName"
+                              SelectedValuePath="Value"
+                              SelectedValue="{Binding Settings.PaceComparisonMode}" />
+                  </StackPanel>
+
+                  <Border Style="{StaticResource DividerStyle}" />
+
+                  <Grid Background="Transparent">
+                    <Grid.ToolTip>
+                      <StackPanel>
+                        <TextBlock Text="ABS Repeat Interval (ms)" FontWeight="Bold" Margin="0,0,0,4" />
+                        <TextBlock Text="How often the ABS sound pulses while ABS remains continuously active (60–1000 ms). Set to 0 to play only once per ABS engagement." TextWrapping="Wrap" />
+                      </StackPanel>
+                    </Grid.ToolTip>
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="*" />
+                      <ColumnDefinition Width="72" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Grid.Column="0" Text="ABS Repeat (ms)" Foreground="#D0D0D0" VerticalAlignment="Center" />
+                    <TextBox Grid.Column="1"
+                             Text="{Binding Settings.AbsRepeatIntervalMs, UpdateSourceTrigger=LostFocus}"
+                             LostFocus="NumericOrPitchTextBox_LostFocus"
+                             PreviewKeyDown="PitchOrGapTextBox_PreviewKeyDown" />
+                  </Grid>
+                </StackPanel>
+              </Border>
+            </StackPanel>
+
+            <!-- Right Column: Single Shared Synth Editor for the Selected Alert -->
+            <Border Grid.Column="2" Style="{StaticResource CardStyle}" VerticalAlignment="Top">
+              <StackPanel>
+                <DockPanel Margin="0,0,0,6">
+                  <styles:SHButtonSecondary DockPanel.Dock="Right" Content="Test" Padding="14,4" Margin="10,0,0,0"
+                                            VerticalAlignment="Center" Click="TestSelectedAlert_Click" />
+                  <StackPanel VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                      <Ellipse Width="8" Height="8"
+                               Fill="{Binding SelectedAdditionalAlert.AccentColor, Converter={StaticResource ColorToBrush}}"
+                               VerticalAlignment="Center" Margin="0,0,8,0" />
+                      <TextBlock Text="{Binding SelectedAdditionalAlert.Title}"
+                                 Style="{StaticResource SectionTitleStyle}" />
+                    </StackPanel>
+                    <TextBlock Text="{Binding SelectedAdditionalAlert.Description}"
+                               Style="{StaticResource MutedTextStyle}"
+                               TextWrapping="Wrap"
+                               Margin="16,3,0,0" />
+                  </StackPanel>
+                </DockPanel>
+
+                <Border Style="{StaticResource DividerStyle}" />
+
+                <ContentControl Style="{StaticResource SelectedAlertBodyStyle}"
+                                Content="{Binding SelectedAdditionalAlert.Config}"
+                                ContentTemplate="{StaticResource AlertSynthTemplate}"
+                                Tag="{Binding SelectedAdditionalAlert.AccentColor}" />
+              </StackPanel>
+            </Border>
+          </Grid>
+        </ScrollViewer>
+      </styles:SHTabItem>
+
+      <!-- TAB 3: Car -->
+      <styles:SHTabItem x:Name="CarTabItem" Header="Car">
+        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+          <StackPanel Margin="0,12,4,10"
+                      MaxWidth="1040"
+                      HorizontalAlignment="Stretch"
+                      ToolTipService.InitialShowDelay="200"
+                      ToolTipService.ShowDuration="20000"
+                      ToolTipService.ShowOnDisabled="True">
+            <!-- Car Selection Card -->
+            <Border Style="{StaticResource CardStyle}" Margin="0,0,0,10">
+              <StackPanel>
+                <Grid Margin="0,0,0,8">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="175" />
+                    <ColumnDefinition Width="10" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                  </Grid.ColumnDefinitions>
+                  <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                  </Grid.RowDefinitions>
+
+                  <TextBlock Grid.Row="0" Grid.Column="0" Text="Search" Style="{StaticResource FieldLabelStyle}" />
+                  <TextBlock Grid.Row="0" Grid.Column="2" Text="Car" Style="{StaticResource FieldLabelStyle}" />
+
+                  <TextBox Grid.Row="1" Grid.Column="0" Text="{Binding CarSearchText, UpdateSourceTrigger=PropertyChanged}">
+                    <TextBox.ToolTip>
+                      <StackPanel>
+                        <TextBlock Text="Search Cars" FontWeight="Bold" Margin="0,0,0,4" />
+                        <TextBlock Text="Filter the car list by car name or iRacing Car ID (e.g. 'bmw', 'gt3', 'porsche')." TextWrapping="Wrap" />
+                      </StackPanel>
+                    </TextBox.ToolTip>
+                  </TextBox>
+
+                  <ComboBox Grid.Row="1" Grid.Column="2" ItemsSource="{Binding AvailableCars}" SelectedItem="{Binding SelectedCar}" DisplayMemberPath="DisplayName" Margin="0,0,8,0">
+                    <ComboBox.ToolTip>
+                      <StackPanel>
+                        <TextBlock Text="Selected Car Profile" FontWeight="Bold" Margin="0,0,0,4" />
+                        <TextBlock Text="Choose which car's settings and gear ratios to view or edit here. While driving, the plugin always automatically uses whichever car you are currently in inside iRacing." TextWrapping="Wrap" />
+                      </StackPanel>
+                    </ComboBox.ToolTip>
+                  </ComboBox>
+
+                  <styles:SHButtonSecondary Grid.Row="1" Grid.Column="3" Content="Active Car" Padding="12,4" Margin="0" VerticalAlignment="Center" Click="SelectActiveCar_Click">
+                    <styles:SHButtonSecondary.ToolTip>
+                      <StackPanel>
+                        <TextBlock Text="Select Active Car" FontWeight="Bold" Margin="0,0,0,4" />
+                        <TextBlock Text="Clears the search filter and jumps straight to the car currently loaded in iRacing." TextWrapping="Wrap" />
+                      </StackPanel>
+                    </styles:SHButtonSecondary.ToolTip>
+                  </styles:SHButtonSecondary>
+                </Grid>
+
+                <DockPanel>
+                  <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <styles:SHButtonSecondary Content="Clear Ratios" Padding="10,4" Margin="0,0,6,0" VerticalAlignment="Center" Click="ClearRatios_Click">
+                      <styles:SHButtonSecondary.ToolTip>
+                        <StackPanel>
+                          <TextBlock Text="Clear Gear Ratios" FontWeight="Bold" Margin="0,0,0,4" />
+                          <TextBlock Text="Erases only the learned or entered gear ratios for this car so they can be re-learned on track (useful if you switch gear stacks/setups). Keeps your upshift offset, downshift margin, and overrides intact." TextWrapping="Wrap" />
+                        </StackPanel>
+                      </styles:SHButtonSecondary.ToolTip>
+                    </styles:SHButtonSecondary>
+                    <styles:SHButtonSecondary Content="Reset Car" Padding="10,4" Margin="0" VerticalAlignment="Center" Click="ResetCar_Click">
+                      <styles:SHButtonSecondary.ToolTip>
+                        <StackPanel>
+                          <TextBlock Text="Reset Car to Defaults" FontWeight="Bold" Margin="0,0,0,4" />
+                          <TextBlock Text="Resets every setting for this car — upshift offset, downshift mode, margin, fallback %, gear ratios, per-gear overrides, and shift stats — back to plugin defaults." TextWrapping="Wrap" />
+                        </StackPanel>
+                      </styles:SHButtonSecondary.ToolTip>
+                    </styles:SHButtonSecondary>
+                  </StackPanel>
+                  <TextBlock Text="{Binding CarSelectionStatus}" Foreground="#A8A8A8" FontSize="11.5" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                </DockPanel>
+              </StackPanel>
+            </Border>
+
+            <!-- Shift Offsets & Ratio Learning Card -->
+            <Border Style="{StaticResource CardStyle}" Margin="0,0,0,10">
+              <StackPanel>
+                <CheckBox Content="Auto-learn missing gear ratios while driving on track"
+                          IsChecked="{Binding Settings.AutoLearnGearRatios}" FontWeight="SemiBold" Margin="0,0,0,10"
+                          HorizontalAlignment="Left">
+                  <CheckBox.ToolTip>
+                    <StackPanel>
+                      <TextBlock Text="Auto-Learn Gear Ratios" FontWeight="Bold" Margin="0,0,0,4" />
+                      <TextBlock Text="Automatically measures RPM ÷ Speed for any gear with a blank (0) ratio while driving outside the pit lane." TextWrapping="Wrap" Margin="0,0,0,4" />
+                      <TextBlock Text="Best procedure: exit pits and roll smoothly through each gear for ~1 second without wheelspin, braking, or clutch slip. Existing ratios are never overwritten." TextWrapping="Wrap" Foreground="#C4C4C4" />
+                    </StackPanel>
+                  </CheckBox.ToolTip>
+                </CheckBox>
+
+                <Grid>
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="10" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="10" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="10" />
+                    <ColumnDefinition Width="*" />
+                  </Grid.ColumnDefinitions>
+
+                  <!-- Upshift Offset -->
+                  <StackPanel Grid.Column="0" Background="Transparent" ToolTipService.ShowOnDisabled="True">
+                    <StackPanel.ToolTip>
+                      <StackPanel>
+                        <TextBlock Text="Upshift Offset (RPM)" FontWeight="Bold" Margin="0,0,0,4" />
+                        <TextBlock Text="Added to each gear's Lovely Car Data JSON redline to set when the upshift alert fires: Upshift RPM = Redline + Offset." TextWrapping="Wrap" Margin="0,0,0,4" />
+                        <TextBlock Text="Use a negative value (e.g. -150) to beep slightly early before hitting the rev limiter, or 0 to beep right at redline." TextWrapping="Wrap" Foreground="#C4C4C4" />
+                      </StackPanel>
+                    </StackPanel.ToolTip>
+                    <TextBlock Text="Upshift Offset (RPM)" Style="{StaticResource FieldLabelStyle}" />
+                    <TextBox Text="{Binding SelectedCarConfig.UpshiftRpmOffset, UpdateSourceTrigger=LostFocus}" LostFocus="RecalcCar_LostFocus" />
+                  </StackPanel>
+
+                  <!-- Downshift Mode -->
+                  <StackPanel Grid.Column="2" Background="Transparent" ToolTipService.ShowOnDisabled="True">
+                    <StackPanel.ToolTip>
+                      <StackPanel>
+                        <TextBlock Text="Downshift Mode" FontWeight="Bold" Margin="0,0,0,4" />
+                        <TextBlock Text="• Gear Ratio: Computes the exact safe downshift RPM per gear from your gearbox ratios so you land below the lower gear's redline." TextWrapping="Wrap" Margin="0,0,0,4" />
+                        <TextBlock Text="• Redline Percentage: Uses a fixed percentage of the lower gear's redline (ignores gear ratios and margin)." TextWrapping="Wrap" />
+                      </StackPanel>
+                    </StackPanel.ToolTip>
+                    <TextBlock Text="Downshift Mode" Style="{StaticResource FieldLabelStyle}" />
+                    <ComboBox ItemsSource="{Binding DownshiftModes}"
+                              DisplayMemberPath="DisplayName"
+                              SelectedValuePath="Value"
+                              SelectedValue="{Binding SelectedCarConfig.DownshiftMode}"
+                              SelectionChanged="RecalcCar_SelectionChanged" />
+                  </StackPanel>
+
+                  <!-- Downshift Margin -->
+                  <StackPanel Grid.Column="4" Background="Transparent" ToolTipService.ShowOnDisabled="True">
+                    <StackPanel.ToolTip>
+                      <StackPanel>
+                        <TextBlock Text="Downshift Margin (RPM)" FontWeight="Bold" Margin="0,0,0,4" />
+                        <TextBlock Text="Safety buffer below the lower gear's redline used in Gear Ratio mode: Downshift(g) = (Redline(g-1) + Margin) × (Ratio(g) ÷ Ratio(g-1))." TextWrapping="Wrap" Margin="0,0,0,4" />
+                        <TextBlock Text="More negative (e.g. -600) waits longer for a safer downshift; closer to 0 (e.g. -200) triggers earlier for aggressive engine braking." TextWrapping="Wrap" Foreground="#C4C4C4" />
+                      </StackPanel>
+                    </StackPanel.ToolTip>
+                    <Grid Style="{StaticResource DownshiftMarginStyle}">
+                      <StackPanel>
+                        <TextBlock Text="Downshift Margin (RPM)" Style="{StaticResource FieldLabelStyle}" />
+                        <TextBox Text="{Binding SelectedCarConfig.DownshiftRpmMargin, UpdateSourceTrigger=LostFocus}" LostFocus="RecalcCar_LostFocus" />
+                      </StackPanel>
+                    </Grid>
+                  </StackPanel>
+
+                  <!-- Fallback Redline % -->
+                  <StackPanel Grid.Column="6" Background="Transparent" ToolTipService.ShowOnDisabled="True">
+                    <StackPanel.ToolTip>
+                      <StackPanel>
+                        <TextBlock Text="Fallback Redline % (0.20 – 0.95)" FontWeight="Bold" Margin="0,0,0,4" />
+                        <TextBlock Text="Multiplier applied to the lower gear's redline (e.g. 0.68 = 68% of redline)." TextWrapping="Wrap" Margin="0,0,0,4" />
+                        <TextBlock Text="Always used in Redline Percentage mode, and automatically used as a fallback in Gear Ratio mode for gears whose ratios haven't been learned yet." TextWrapping="Wrap" Foreground="#C4C4C4" />
+                      </StackPanel>
+                    </StackPanel.ToolTip>
+                    <TextBlock Text="Fallback Redline % (0.20–0.95)" Style="{StaticResource FieldLabelStyle}" />
+                    <TextBox Text="{Binding SelectedCarConfig.FallbackDownshiftRedlinePercent, UpdateSourceTrigger=LostFocus}" LostFocus="RecalcCar_LostFocus" />
+                  </StackPanel>
+                </Grid>
+              </StackPanel>
+            </Border>
+
+            <!-- Main Gear Ratios & Active Triggers Table -->
+            <Border Style="{StaticResource CardStyle}" Margin="0,0,0,12">
+              <StackPanel>
+                <DockPanel Margin="0,0,0,8">
+                  <TextBlock DockPanel.Dock="Right" Text="Hover any column header for details" Style="{StaticResource MutedTextStyle}" VerticalAlignment="Center" />
+                  <TextBlock Text="Gear Ratios &amp; Shift Thresholds" Style="{StaticResource SectionTitleStyle}" />
+                </DockPanel>
+
+                <DataGrid x:Name="GearDataGrid"
+                          Style="{StaticResource FlatDataGridStyle}"
+                          ItemsSource="{Binding GearRows}"
+                          AutoGenerateColumns="False"
+                          CanUserAddRows="False"
+                          CanUserDeleteRows="False"
+                          CanUserSortColumns="False"
+                          HeadersVisibility="Column"
+                          GridLinesVisibility="Horizontal"
+                          ColumnHeaderHeight="32"
+                          RowHeight="28"
+                          HorizontalScrollBarVisibility="Auto"
+                          VerticalScrollBarVisibility="Disabled"
+                          PreviewMouseWheel="DataGrid_PreviewMouseWheel"
+                          CellEditEnding="GearGrid_CellEditEnding">
+                  <DataGrid.Columns>
+                    <DataGridTextColumn Binding="{Binding Gear}" IsReadOnly="True" Width="68" MinWidth="68">
+                      <DataGridTextColumn.Header>
+                        <TextBlock Text="Gear" TextWrapping="NoWrap" ToolTip="Forward gear number." />
+                      </DataGridTextColumn.Header>
+                    </DataGridTextColumn>
+
+                    <DataGridTextColumn Binding="{Binding JsonRedlineRpm}" IsReadOnly="True" Width="120" MinWidth="120">
+                      <DataGridTextColumn.Header>
+                        <TextBlock Text="JSON Redline" TextWrapping="NoWrap" ToolTip="Per-gear redline RPM loaded from the Lovely Car Data JSON profile (0 if no JSON profile is cached)." />
+                      </DataGridTextColumn.Header>
+                    </DataGridTextColumn>
+
+                    <DataGridTextColumn Binding="{Binding GearRatio, StringFormat=F3}" Width="106" MinWidth="106">
+                      <DataGridTextColumn.Header>
+                        <TextBlock Text="Gear Ratio" TextWrapping="NoWrap" ToolTip="Gear ratio (either auto-learned RPM ÷ Speed or manually entered gearbox ratio). Set to 0 to let auto-learn re-capture this gear." />
+                      </DataGridTextColumn.Header>
+                    </DataGridTextColumn>
+
+                    <DataGridTextColumn Binding="{Binding CustomUpshiftRpm}" Width="*" MinWidth="142">
+                      <DataGridTextColumn.Header>
+                        <TextBlock Text="Upshift Override" TextWrapping="NoWrap" ToolTip="Optional manual upshift RPM for this specific gear. Leave at 0 to compute automatically from Redline + Upshift Offset." />
+                      </DataGridTextColumn.Header>
+                    </DataGridTextColumn>
+
+                    <DataGridTextColumn Binding="{Binding CustomDownshiftRpm}" Width="*" MinWidth="160">
+                      <DataGridTextColumn.Header>
+                        <TextBlock Text="Downshift Override" TextWrapping="NoWrap" ToolTip="Optional manual downshift RPM for this specific gear. Leave at 0 to compute automatically from gear ratios or fallback %." />
+                      </DataGridTextColumn.Header>
+                    </DataGridTextColumn>
+
+                    <DataGridTextColumn Binding="{Binding ComputedUpshiftRpm, StringFormat=F0}" IsReadOnly="True" Width="*" MinWidth="128">
+                      <DataGridTextColumn.Header>
+                        <TextBlock Text="Active Upshift" TextWrapping="NoWrap" ToolTip="Final active RPM at which the upshift beep will trigger in this gear." />
+                      </DataGridTextColumn.Header>
+                    </DataGridTextColumn>
+
+                    <DataGridTextColumn Binding="{Binding ComputedDownshiftRpm, StringFormat=F0}" IsReadOnly="True" Width="*" MinWidth="146">
+                      <DataGridTextColumn.Header>
+                        <TextBlock Text="Active Downshift" TextWrapping="NoWrap" ToolTip="Final active RPM at or below which the downshift beep will trigger while decelerating in this gear." />
+                      </DataGridTextColumn.Header>
+                    </DataGridTextColumn>
+                  </DataGrid.Columns>
+                </DataGrid>
+
+                <TextBlock Margin="0,8,0,0" Style="{StaticResource MutedTextStyle}" TextWrapping="Wrap"
+                           Text="Downshift(g) = (Redline(g-1) + Margin) × (Ratio(g) / Ratio(g-1))." />
+              </StackPanel>
+            </Border>
+
+            <!-- Shift Reaction Analysis & Optimal Offsets Card -->
+            <Border Style="{StaticResource CardStyle}">
+              <StackPanel>
+                <DockPanel Margin="0,0,0,10">
+                  <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <styles:SHButtonPrimary Content="Apply Overall Offset" Padding="11,4" Margin="0,0,6,0" VerticalAlignment="Center"
+                                            IsEnabled="{Binding HasOverallUpshiftOffsetSuggestion}"
+                                            Click="ApplyOverallUpshiftOffset_Click">
+                      <styles:SHButtonPrimary.ToolTip>
+                        <StackPanel>
+                          <TextBlock Text="Apply Overall Upshift Offset" FontWeight="Bold" Margin="0,0,0,4" />
+                          <TextBlock Text="Sets this car's global Upshift Offset (RPM) to the suggested overall offset and clears per-gear upshift overrides so every gear uses one clean offset." TextWrapping="Wrap" />
+                        </StackPanel>
+                      </styles:SHButtonPrimary.ToolTip>
+                    </styles:SHButtonPrimary>
+                    <styles:SHButtonSecondary Content="Apply Per-Gear Optimal" Padding="11,4" Margin="0,0,6,0" VerticalAlignment="Center"
+                                              IsEnabled="{Binding HasOptimalSuggestions}"
+                                              Click="ApplyOptimalUpshifts_Click">
+                      <styles:SHButtonSecondary.ToolTip>
+                        <StackPanel>
+                          <TextBlock Text="Apply Per-Gear Optimal Settings" FontWeight="Bold" Margin="0,0,0,4" />
+                          <TextBlock Text="Writes every gear's suggested Optimal Upshift RPM and Optimal Downshift RPM directly into the override table (and sets the overall upshift offset) and saves immediately." TextWrapping="Wrap" />
+                        </StackPanel>
+                      </styles:SHButtonSecondary.ToolTip>
+                    </styles:SHButtonSecondary>
+                    <styles:SHButtonSecondary Content="Clear Stats" Padding="10,4" Margin="0" VerticalAlignment="Center"
+                                              IsEnabled="{Binding HasUpshiftStats}"
+                                              Click="ClearUpshiftStats_Click">
+                      <styles:SHButtonSecondary.ToolTip>
+                        <StackPanel>
+                          <TextBlock Text="Clear Shift Analysis Stats" FontWeight="Bold" Margin="0,0,0,4" />
+                          <TextBlock Text="Resets recorded reaction times, average shift RPMs, and limiter hit counts for this car so you can gather a fresh sample. Keeps learned gear ratios intact." TextWrapping="Wrap" />
+                        </StackPanel>
+                      </styles:SHButtonSecondary.ToolTip>
+                    </styles:SHButtonSecondary>
+                  </StackPanel>
+
+                  <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="Shift Analysis &amp; Optimal Offsets" Style="{StaticResource SectionTitleStyle}" Margin="0,0,12,0" />
+                    <TextBlock Text="{Binding OptimizerFeedback}" FontSize="11.5" Foreground="#29A8DF" VerticalAlignment="Center" />
+                  </StackPanel>
+                </DockPanel>
+
+                <!-- Overall Summary Metric Strip -->
+                <WrapPanel Margin="0,0,0,10">
+                  <Border Style="{StaticResource InsetTrayStyle}" Padding="11,6" Margin="0,0,8,4">
+                    <Border.ToolTip>
+                      <StackPanel>
+                        <TextBlock Text="Analyzed Shifts" FontWeight="Bold" Margin="0,0,0,4" />
+                        <TextBlock Text="Total valid on-power upshifts and deceleration downshifts recorded for this car (short-shifts and pit lane shifts are excluded)." TextWrapping="Wrap" />
+                      </StackPanel>
+                    </Border.ToolTip>
+                    <StackPanel>
+                      <TextBlock Text="SHIFTS" FontSize="9.5" Foreground="#8C8C8C" />
+                      <TextBlock Text="{Binding AnalysisShiftsDisplay}" FontSize="12.5" FontWeight="SemiBold" Foreground="#F0F0F0" />
+                    </StackPanel>
+                  </Border>
+
+                  <Border Style="{StaticResource InsetTrayStyle}" Padding="11,6" Margin="0,0,8,4">
+                    <Border.ToolTip>
+                      <StackPanel>
+                        <TextBlock Text="Overall Upshift Reaction Time" FontWeight="Bold" Margin="0,0,0,4" />
+                        <TextBlock Text="Median time in milliseconds from the first upshift beep to when the gear increments." TextWrapping="Wrap" />
+                      </StackPanel>
+                    </Border.ToolTip>
+                    <StackPanel>
+                      <TextBlock Text="UP REACTION" FontSize="9.5" Foreground="#29A8DF" />
+                      <TextBlock Text="{Binding AnalysisReactionDisplay}" FontSize="12.5" FontWeight="SemiBold" Foreground="#29A8DF" />
+                    </StackPanel>
+                  </Border>
+
+                  <Border Style="{StaticResource InsetTrayStyle}" Padding="11,6" Margin="0,0,8,4">
+                    <Border.ToolTip>
+                      <StackPanel>
+                        <TextBlock Text="Overall Downshift Reaction Time" FontWeight="Bold" Margin="0,0,0,4" />
+                        <TextBlock Text="Median time in milliseconds from the first downshift beep while braking to when the gear drops." TextWrapping="Wrap" />
+                      </StackPanel>
+                    </Border.ToolTip>
+                    <StackPanel>
+                      <TextBlock Text="DOWN REACTION" FontSize="9.5" Foreground="#E08A3C" />
+                      <TextBlock Text="{Binding AnalysisDownReactionDisplay}" FontSize="12.5" FontWeight="SemiBold" Foreground="#E08A3C" />
+                    </StackPanel>
+                  </Border>
+
+                  <Border Style="{StaticResource InsetTrayStyle}" Padding="11,6" Margin="0,0,8,4">
+                    <Border.ToolTip>
+                      <StackPanel>
+                        <TextBlock Text="Rev Limiter Hits" FontWeight="Bold" Margin="0,0,0,4" />
+                        <TextBlock Text="Number and percentage of upshifts where the engine hit or bounced off the rev limiter before shifting." TextWrapping="Wrap" />
+                      </StackPanel>
+                    </Border.ToolTip>
+                    <StackPanel>
+                      <TextBlock Text="LIMITER HITS" FontSize="9.5" Foreground="#8C8C8C" />
+                      <TextBlock Text="{Binding AnalysisLimiterDisplay}" FontSize="12.5" FontWeight="SemiBold" Foreground="#F0F0F0" />
+                    </StackPanel>
+                  </Border>
+
+                  <Border Style="{StaticResource InsetTrayStyle}" BorderBrush="#29A8DF" Padding="11,6" Margin="0,0,0,4">
+                    <Border.ToolTip>
+                      <StackPanel>
+                        <TextBlock Text="Suggested Overall Upshift Offset" FontWeight="Bold" Margin="0,0,0,4" />
+                        <TextBlock Text="Single recommended car-wide Upshift Offset (RPM) computed as the median of per-gear optimal offsets. Click 'Apply Overall Offset' to set it directly." TextWrapping="Wrap" />
+                      </StackPanel>
+                    </Border.ToolTip>
+                    <StackPanel>
+                      <TextBlock Text="OVERALL UP OFFSET" FontSize="9.5" Foreground="#29A8DF" />
+                      <TextBlock Text="{Binding AnalysisOverallOffsetDisplay}" FontSize="12.5" FontWeight="SemiBold" Foreground="#29A8DF" />
+                    </StackPanel>
+                  </Border>
+                </WrapPanel>
+
+                <!-- Dedicated Per-Gear Shift Analysis Table -->
+                <DataGrid x:Name="ShiftAnalysisGrid"
+                          Style="{StaticResource FlatDataGridStyle}"
+                          ItemsSource="{Binding ShiftAnalysisRows}"
+                          AutoGenerateColumns="False"
+                          IsReadOnly="True"
+                          CanUserAddRows="False"
+                          CanUserDeleteRows="False"
+                          CanUserSortColumns="False"
+                          HeadersVisibility="Column"
+                          GridLinesVisibility="Horizontal"
+                          ColumnHeaderHeight="32"
+                          RowHeight="28"
+                          HorizontalScrollBarVisibility="Auto"
+                          VerticalScrollBarVisibility="Disabled"
+                          PreviewMouseWheel="DataGrid_PreviewMouseWheel">
+                  <DataGrid.Columns>
+                    <DataGridTextColumn Binding="{Binding Gear}" Width="68" MinWidth="68">
+                      <DataGridTextColumn.Header>
+                        <TextBlock Text="Gear" TextWrapping="NoWrap" ToolTip="Gear number." />
+                      </DataGridTextColumn.Header>
+                    </DataGridTextColumn>
+
+                    <DataGridTextColumn Binding="{Binding UpRxDisplay}" Width="*" MinWidth="112">
+                      <DataGridTextColumn.Header>
+                        <TextBlock Text="Up Reaction" TextWrapping="NoWrap" ToolTip="Median reaction time from the first upshift beep to shifting out of this gear." />
+                      </DataGridTextColumn.Header>
+                    </DataGridTextColumn>
+
+                    <DataGridTextColumn Binding="{Binding AvgUpDisplay}" Width="*" MinWidth="156">
+                      <DataGridTextColumn.Header>
+                        <TextBlock Text="Avg Upshift / Limiter" TextWrapping="NoWrap" ToolTip="Average peak RPM reached before upshifting out of this gear, plus any rev-limiter hits recorded." />
+                      </DataGridTextColumn.Header>
+                    </DataGridTextColumn>
+
+                    <DataGridTextColumn Binding="{Binding OptimalUpOffsetDisplay}" Width="*" MinWidth="166">
+                      <DataGridTextColumn.Header>
+                        <TextBlock Text="Optimal Up Offset" Foreground="#29A8DF" FontWeight="SemiBold" TextWrapping="NoWrap" ToolTip="Recommended upshift lead below redline (and resulting trigger RPM) based on your reaction time, gear climb rate, and limiter hits." />
+                      </DataGridTextColumn.Header>
+                      <DataGridTextColumn.ElementStyle>
+                        <Style TargetType="TextBlock">
+                          <Setter Property="Foreground" Value="#29A8DF" />
+                          <Setter Property="FontWeight" Value="SemiBold" />
+                          <Setter Property="VerticalAlignment" Value="Center" />
+                        </Style>
+                      </DataGridTextColumn.ElementStyle>
+                    </DataGridTextColumn>
+
+                    <DataGridTextColumn Binding="{Binding DownRxDisplay}" Width="*" MinWidth="126">
+                      <DataGridTextColumn.Header>
+                        <TextBlock Text="Down Reaction" TextWrapping="NoWrap" ToolTip="Median reaction time from the first downshift beep while braking to shifting down out of this gear." />
+                      </DataGridTextColumn.Header>
+                    </DataGridTextColumn>
+
+                    <DataGridTextColumn Binding="{Binding OptimalDownOffsetDisplay}" Width="*" MinWidth="178">
+                      <DataGridTextColumn.Header>
+                        <TextBlock Text="Optimal Down Offset" Foreground="#E08A3C" FontWeight="SemiBold" TextWrapping="NoWrap" ToolTip="Recommended positive RPM lead above the baseline downshift threshold (and resulting trigger RPM) to compensate for braking deceleration during your reaction time, safely clamped below the lower gear's redline." />
+                      </DataGridTextColumn.Header>
+                      <DataGridTextColumn.ElementStyle>
+                        <Style TargetType="TextBlock">
+                          <Setter Property="Foreground" Value="#E08A3C" />
+                          <Setter Property="FontWeight" Value="SemiBold" />
+                          <Setter Property="VerticalAlignment" Value="Center" />
+                        </Style>
+                      </DataGridTextColumn.ElementStyle>
+                    </DataGridTextColumn>
+                  </DataGrid.Columns>
+                </DataGrid>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+        </ScrollViewer>
+      </styles:SHTabItem>
+
+      <!-- TAB 3: Data Source -->
+      <styles:SHTabItem Header="Data Source">
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+          <Border Style="{StaticResource CardStyle}" Margin="0,12,0,8" MaxWidth="780" HorizontalAlignment="Stretch" VerticalAlignment="Top">
+            <StackPanel>
+              <TextBlock Text="Lovely Car Data (GitHub)" Style="{StaticResource SectionTitleStyle}" Margin="0,0,0,12" />
+
+              <Grid Margin="0,0,0,10">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="140" />
+                  <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                  <RowDefinition Height="Auto" />
+                  <RowDefinition Height="Auto" />
+                  <RowDefinition Height="Auto" />
+                  <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <TextBlock Grid.Row="0" Grid.Column="0" Text="Owner" Foreground="#B8B8B8" VerticalAlignment="Center" Margin="0,4" />
+                <TextBox Grid.Row="0" Grid.Column="1" Text="{Binding Settings.GitHubRepoOwner, UpdateSourceTrigger=PropertyChanged}" Margin="0,4" />
+
+                <TextBlock Grid.Row="1" Grid.Column="0" Text="Repository" Foreground="#B8B8B8" VerticalAlignment="Center" Margin="0,4" />
+                <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding Settings.GitHubRepoName, UpdateSourceTrigger=PropertyChanged}" Margin="0,4" />
+
+                <TextBlock Grid.Row="2" Grid.Column="0" Text="Branch" Foreground="#B8B8B8" VerticalAlignment="Center" Margin="0,4" />
+                <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding Settings.GitHubBranch, UpdateSourceTrigger=PropertyChanged}" Margin="0,4" />
+
+                <TextBlock Grid.Row="3" Grid.Column="0" Text="Local Cache Folder" Foreground="#B8B8B8" VerticalAlignment="Center" Margin="0,4" />
+                <DockPanel Grid.Row="3" Grid.Column="1" Margin="0,4">
+                  <styles:SHButtonSecondary DockPanel.Dock="Right" Content="Browse..." Margin="6,0,0,0" Padding="10,4" VerticalAlignment="Center" Click="BrowseFolder_Click" />
+                  <TextBox Text="{Binding Settings.LocalDataFolder, UpdateSourceTrigger=PropertyChanged}" />
+                </DockPanel>
+              </Grid>
+
+              <CheckBox Content="Auto-fetch missing car JSON when entering an uncached car"
+                        IsChecked="{Binding Settings.AutoFetchMissingCarFromGitHub}" Margin="0,4,0,12" />
+
+              <Border Style="{StaticResource DividerStyle}" />
+
+              <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                <styles:SHButtonPrimary Content="Sync All iRacing Cars" Padding="14,5" Margin="0" VerticalAlignment="Center" IsEnabled="{Binding CanSync}" Click="SyncGitHub_Click" />
+                <TextBlock Text="{Binding SyncStatus}" Foreground="#C0C0C0" VerticalAlignment="Center" Margin="12,0,0,0" />
+              </StackPanel>
+
+              <TextBlock Text="Source: raw.githubusercontent.com/{owner}/{repo}/{branch}/data/{simId}/{carId}.json"
+                         Style="{StaticResource MutedTextStyle}" TextWrapping="Wrap" Margin="0,4,0,0" />
+            </StackPanel>
+          </Border>
+        </ScrollViewer>
+      </styles:SHTabItem>
+    </styles:SHTabControl>
+  </DockPanel>
+</UserControl>

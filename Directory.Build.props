@@ -1,0 +1,21 @@
+<Project>
+  <PropertyGroup>
+    <Version>1.0.0</Version>
+    <AssemblyVersion>1.0.0.0</AssemblyVersion>
+    <FileVersion>1.0.0.0</FileVersion>
+    <Product>Tone Alerts</Product>
+    <Authors>ToneAlerts Contributors</Authors>
+    <Description>Low-latency SimHub plugin for iRacing providing customizable multi-beep shift, pit, ABS, and pace tone alerts backed by Lovely Car Data.</Description>
+    <Copyright>Copyright (c) 2026 ToneAlerts Contributors</Copyright>
+
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+
+    <!-- Override via environment variable SIMHUB_PATH or -p:SimHubPath=... -->
+    <SimHubPath Condition="'$(SimHubPath)' == '' and '$(SIMHUB_PATH)' != ''">$(SIMHUB_PATH)</SimHubPath>
+    <SimHubPath Condition="'$(SimHubPath)' == '' and Exists('C:\Program Files\SimHub\SimHub.Plugins.dll')">C:\Program Files\SimHub</SimHubPath>
+    <SimHubPath Condition="'$(SimHubPath)' == ''">C:\Program Files (x86)\SimHub</SimHubPath>
+    <DeployToSimHub Condition="'$(DeployToSimHub)' == ''">false</DeployToSimHub>
+  </PropertyGroup>
+</Project>

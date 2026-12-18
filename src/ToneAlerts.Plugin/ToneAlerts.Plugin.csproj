@@ -1,0 +1,55 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <AssemblyName>ToneAlerts.Plugin</AssemblyName>
+    <RootNamespace>ToneAlerts.Plugin</RootNamespace>
+    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
+    <EnableDefaultPageItems>true</EnableDefaultPageItems>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Resources\SidebarIcon.png" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\ToneAlerts.Core\ToneAlerts.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="NAudio.Wasapi" Version="2.2.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="System.Net.Http" />
+    <Reference Include="SimHub.Plugins">
+      <HintPath>$(SimHubPath)\SimHub.Plugins.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="GameReaderCommon">
+      <HintPath>$(SimHubPath)\GameReaderCommon.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="SimHub.Logging">
+      <HintPath>$(SimHubPath)\SimHub.Logging.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="log4net">
+      <HintPath>$(SimHubPath)\log4net.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+
+  <Target Name="DeployPluginToSimHub" AfterTargets="Build" Condition="'$(DeployToSimHub)' == 'true'">
+    <ItemGroup>
+      <PluginArtifacts Include="$(TargetDir)ToneAlerts.Plugin.dll" />
+      <PluginArtifacts Include="$(TargetDir)ToneAlerts.Core.dll" />
+      <OptionalAudioDeps Include="$(TargetDir)NAudio.Core.dll" Condition="!Exists('$(SimHubPath)\NAudio.Core.dll')" />
+      <OptionalAudioDeps Include="$(TargetDir)NAudio.Wasapi.dll" Condition="!Exists('$(SimHubPath)\NAudio.Wasapi.dll')" />
+    </ItemGroup>
+    <Message Text="Deploying ToneAlerts plugin assemblies to $(SimHubPath)" Importance="high" />
+    <Copy SourceFiles="@(PluginArtifacts)" DestinationFolder="$(SimHubPath)" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(OptionalAudioDeps)" DestinationFolder="$(SimHubPath)" SkipUnchangedFiles="true" Condition="'@(OptionalAudioDeps)' != ''" />
+  </Target>
+</Project>

@@ -1,0 +1,30 @@
+# Build artifacts
+bin/
+obj/
+dist/
+release/
+TestResults/
+packages/
+*.nupkg
+*.snupkg
+*.zip
+
+# IDE & editor state
+.vs/
+.vscode/
+.idea/
+.zed/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.cache
+*.log
+
+# OS & stray tool artifacts
+.DS_Store
+._*
+Thumbs.db
+Desktop.ini
+.nuget/
+Library/
