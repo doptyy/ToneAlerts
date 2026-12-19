@@ -1,14 +1,15 @@
 # Tone Alerts (SimHub Plugin)
 
-Slightly janky and vibecoded plugin for simhub that focuses mostly on giving audio queues for most optimal shifts, with some additional functions for beeping-out telemetry data.
-
-Backed by car RPM profiles from [Lovely-Sim-Racing/lovely-car-data](https://github.com/Lovely-Sim-Racing/lovely-car-data)
+Slightly janky and vibecoded plugin for simhub that focuses mostly on giving audio queues for most optimal shifts, with some additional functions for beeping-out telemetry data. Plugin was made for my own use and i'm sharing it for the community, there will be some errors/bugs/poor coding issues that will be fixed asap.
 
 
+Backed by data from [Lovely-Sim-Racing/lovely-car-data](https://github.com/Lovely-Sim-Racing/lovely-car-data)
 
-## Installation (SimHub Users)
 
-1. Download the latest `ToneAlerts-vX.Y.Z.zip` from the [Releases](../../releases) page.
+
+## Installation
+
+1. Download the latest `ToneAlerts_vX.Y.Z.zip` from the [Releases](../../releases) page.
 2. Close **SimHub**.
 3. Extract both DLL files into your SimHub installation folder (typically `C:\Program Files\SimHub` on 64-bit SimHub or `C:\Program Files (x86)\SimHub` on older installs):
    - `ToneAlerts.Plugin.dll`
@@ -20,6 +21,11 @@ Backed by car RPM profiles from [Lovely-Sim-Racing/lovely-car-data](https://gith
 1. Enable **Auto-learn missing gear ratios while driving on track** in the **Car** tab.
 2. Exit pit lane in a practice/test session and accelerate or cruise smoothly through each gear for **~1 second per gear** without wheelspin, braking, or clutch slip.
 3. Each gear locks in automatically and saves when you stop in the pit box or exit the car (existing ratios are never overwritten; use **Clear Ratios** if you switch gear stacks).
+
+## Compatibility
+Plugin has been tested in licensed version of SimHub with 60Hz polling enabled, default 5Hz polling might not be sufficient.
+
+Currently only iRacing is supported, there are plans on expanding it to other sim titles.
 
 
 ## Credits & License
