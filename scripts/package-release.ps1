@@ -38,8 +38,6 @@ New-Item -ItemType Directory -Path $stageDir -Force | Out-Null
 $filesToPackage = @(
     (Join-Path $outDir 'ToneAlerts.Plugin.dll'),
     (Join-Path $outDir 'ToneAlerts.Core.dll'),
-    (Join-Path $outDir 'NAudio.Core.dll'),
-    (Join-Path $outDir 'NAudio.Wasapi.dll'),
     (Join-Path $repoRoot 'LICENSE')
 )
 
