@@ -515,6 +515,22 @@ namespace ToneAlerts.Plugin
             SaveSettings();
         }
 
+        public void ResetAudioDriver()
+        {
+            _desiredAudioWarm = false;
+            try
+            {
+                _audioRebuildTimer?.Change(Timeout.Infinite, Timeout.Infinite);
+            }
+            catch (ObjectDisposedException)
+            {
+                // Shutting down
+            }
+
+            AudioEngine?.ResetAudioDriver();
+            SimHub.Logging.Current.Info("[ToneAlerts] Audio driver reset.");
+        }
+
         public void ResetGearRatioLearner()
         {
             lock (Settings.SyncRoot)

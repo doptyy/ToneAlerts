@@ -210,7 +210,8 @@ namespace ToneAlerts.Core.Audio
                 }
 
                 double shaped = sample * envelope;
-                if (shaped > 1.0) shaped = 1.0;
+                if (double.IsNaN(shaped) || double.IsInfinity(shaped)) shaped = 0.0;
+                else if (shaped > 1.0) shaped = 1.0;
                 else if (shaped < -1.0) shaped = -1.0;
                 buffer[offset + i] = (float)shaped;
 

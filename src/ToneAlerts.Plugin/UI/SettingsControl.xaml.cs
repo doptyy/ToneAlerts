@@ -285,6 +285,12 @@ namespace ToneAlerts.Plugin.UI
             _viewModel.RefreshAudioDevices();
         }
 
+        private void ResetAudioDriver_Click(object sender, RoutedEventArgs e)
+        {
+            _viewModel.ResetAudioDriver();
+            RestartPresetStatusTimer();
+        }
+
         private void TestUpshift_Click(object sender, RoutedEventArgs e)
         {
             CommitFocusedTextBox();

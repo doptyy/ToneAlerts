@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Threading;
+using System.Threading.Tasks;
 using ToneAlerts.Core.Audio;
 using ToneAlerts.Core.Settings;
 using NAudio.CoreAudioApi;
@@ -31,8 +32,13 @@ namespace ToneAlerts.Plugin.Audio
         private const int AuxiliaryAlertCount = 7;
         private const int PreviewSlot = AuxBaseSlot + AuxiliaryAlertCount; // 9
         private const int TotalVoiceSlots = PreviewSlot + 1;               // 10
+        private const int WasapiEventLatencyMs = 40;
+        private const int WasapiPollingFallbackLatencyMs = 60;
+        private const int PreviewIdleTailMs = 1500;
+        private const int ResetJoinTimeoutMs = 2000;
 
         private readonly object _syncRoot = new object();
+        private readonly Timer _previewIdleTimer;
         private MMDevice _activeDevice;
         private WasapiOut _outputDevice;
         private volatile FixedVoiceMixerSampleProvider _mixer;
@@ -65,9 +71,16 @@ namespace ToneAlerts.Plugin.Audio
         private readonly bool[] _auxiliaryBuiltValid = new bool[AuxiliaryAlertCount];
 
         private DateTime _lastRecoveryAttemptUtc = DateTime.MinValue;
+        private int _previewGeneration;
+        private volatile bool _keepWarmForDriving;
         private volatile bool _isWarm;
         private volatile bool _deviceFaulted;
         private volatile bool _isDisposed;
+
+        public AudioAlertEngine()
+        {
+            _previewIdleTimer = new Timer(OnPreviewIdleTimerTick, null, Timeout.Infinite, Timeout.Infinite);
+        }
 
         public bool IsWarm => _isWarm && !_deviceFaulted;
 
@@ -131,69 +144,139 @@ namespace ToneAlerts.Plugin.Audio
                 }
             }
 
-            lock (_syncRoot)
+            RunOnMta(() =>
             {
-                if (_isDisposed)
+                lock (_syncRoot)
                 {
-                    return;
-                }
+                    if (_isDisposed)
+                    {
+                        return;
+                    }
 
-                bool deviceIdChanged = !string.Equals(_configuredDeviceId, deviceId, StringComparison.OrdinalIgnoreCase);
-                _configuredDeviceId = deviceId;
-                _configuredMasterVolume = masterVolume;
-                _configuredUpshift = upshift;
-                _configuredDownshift = downshift;
-                for (int i = 0; i < AuxiliaryAlertCount; i++)
-                {
-                    _configuredAuxiliaryEnabled[i] = auxEnabled[i];
-                    _configuredAuxiliary[i] = auxConfigs[i];
-                }
-                _hasConfiguration = true;
+                    bool deviceIdChanged = !string.Equals(_configuredDeviceId, deviceId, StringComparison.OrdinalIgnoreCase);
+                    _configuredDeviceId = deviceId;
+                    _configuredMasterVolume = masterVolume;
+                    _configuredUpshift = upshift;
+                    _configuredDownshift = downshift;
+                    for (int i = 0; i < AuxiliaryAlertCount; i++)
+                    {
+                        _configuredAuxiliaryEnabled[i] = auxEnabled[i];
+                        _configuredAuxiliary[i] = auxConfigs[i];
+                    }
+                    _hasConfiguration = true;
 
-                if (startPlayback || (_outputDevice != null && !_deviceFaulted))
-                {
-                    EnsureOutputInitialized(_configuredDeviceId, forceEndpointCheck || deviceIdChanged);
-                    RebuildConfiguredSoundsInternal(forceRebuildAll: false);
+                    if (startPlayback)
+                    {
+                        _keepWarmForDriving = true;
+                        CancelPreviewIdleTimer();
+                    }
+
+                    if (startPlayback || (_outputDevice != null && !_deviceFaulted))
+                    {
+                        EnsureOutputInitialized(_configuredDeviceId, forceEndpointCheck || deviceIdChanged);
+                        RebuildConfiguredSoundsInternal(forceRebuildAll: false);
+                    }
                 }
-            }
+            });
         }
 
         public void EnsureWarm()
         {
+            _keepWarmForDriving = true;
+            CancelPreviewIdleTimer();
+
             if (IsWarm || _isDisposed)
             {
                 return;
             }
 
-            lock (_syncRoot)
+            RunOnMta(() =>
             {
-                if (IsWarm || _isDisposed || !_hasConfiguration)
+                lock (_syncRoot)
                 {
-                    return;
-                }
+                    if (IsWarm || _isDisposed || !_hasConfiguration)
+                    {
+                        return;
+                    }
 
-                if ((_outputDevice == null || _deviceFaulted) &&
-                    (DateTime.UtcNow - _lastRecoveryAttemptUtc).TotalSeconds < 2.0)
-                {
-                    return;
-                }
+                    if ((_outputDevice == null || _deviceFaulted) &&
+                        (DateTime.UtcNow - _lastRecoveryAttemptUtc).TotalSeconds < 2.0)
+                    {
+                        return;
+                    }
 
-                _lastRecoveryAttemptUtc = DateTime.UtcNow;
-                EnsureOutputInitialized(_configuredDeviceId, forceEndpointCheck: true);
-                RebuildConfiguredSoundsInternal(forceRebuildAll: false);
-            }
+                    _lastRecoveryAttemptUtc = DateTime.UtcNow;
+                    EnsureOutputInitialized(_configuredDeviceId, forceEndpointCheck: true);
+                    RebuildConfiguredSoundsInternal(forceRebuildAll: false);
+                }
+            });
         }
 
         public void SuspendIdle()
         {
+            _keepWarmForDriving = false;
+            CancelPreviewIdleTimer();
+
             if (!_isWarm && _outputDevice == null)
             {
                 return;
             }
 
-            lock (_syncRoot)
+            RunOnMta(() =>
             {
-                DisposeOutputInternal();
+                lock (_syncRoot)
+                {
+                    DisposeOutputInternal();
+                }
+            });
+        }
+
+        /// <summary>
+        /// Immediately silences all playing voices, stops and disposes the active WASAPI output
+        /// and audio endpoint device, and clears cached buffers so the next alert or test cleanly
+        /// re-initializes the Windows audio driver.
+        /// </summary>
+        public void ResetAudioDriver()
+        {
+            _keepWarmForDriving = false;
+            _isWarm = false;
+            _deviceFaulted = false;
+            Interlocked.Increment(ref _previewGeneration);
+            CancelPreviewIdleTimer();
+
+            // Silence the active mixer immediately (lock-free) before tearing down WASAPI.
+            _mixer?.MuteAndClear();
+
+            Action teardown = () =>
+            {
+                lock (_syncRoot)
+                {
+                    if (_isDisposed)
+                    {
+                        return;
+                    }
+
+                    _keepWarmForDriving = false;
+                    _lastRecoveryAttemptUtc = DateTime.MinValue;
+                    DisposeOutputInternal();
+                }
+            };
+
+            if (Thread.CurrentThread.GetApartmentState() == ApartmentState.MTA &&
+                SynchronizationContext.Current == null)
+            {
+                teardown();
+            }
+            else
+            {
+                try
+                {
+                    Task.Run(teardown).Wait(ResetJoinTimeoutMs);
+                }
+                catch
+                {
+                    // Ignore wait/teardown exceptions during forced driver reset
+                }
             }
         }
 
@@ -235,51 +318,70 @@ namespace ToneAlerts.Plugin.Audio
 
         private void PlaySlotSlow(int slot)
         {
-            lock (_syncRoot)
+            RunOnMta(() =>
             {
-                if (_isDisposed)
+                lock (_syncRoot)
                 {
-                    return;
-                }
-
-                if (_mixer == null || _outputDevice == null || _deviceFaulted)
-                {
-                    if (!_hasConfiguration || (DateTime.UtcNow - _lastRecoveryAttemptUtc).TotalSeconds < 2.0)
+                    if (_isDisposed)
                     {
                         return;
                     }
 
-                    _lastRecoveryAttemptUtc = DateTime.UtcNow;
-                    EnsureOutputInitialized(_configuredDeviceId, forceEndpointCheck: true);
-                    RebuildConfiguredSoundsInternal(forceRebuildAll: false);
-
-                    if (_mixer == null || _outputDevice == null)
+                    if (_mixer == null || _outputDevice == null || _deviceFaulted)
                     {
-                        return;
+                        if (!_hasConfiguration || (DateTime.UtcNow - _lastRecoveryAttemptUtc).TotalSeconds < 2.0)
+                        {
+                            return;
+                        }
+
+                        _lastRecoveryAttemptUtc = DateTime.UtcNow;
+                        EnsureOutputInitialized(_configuredDeviceId, forceEndpointCheck: true);
+                        RebuildConfiguredSoundsInternal(forceRebuildAll: false);
+
+                        if (_mixer == null || _outputDevice == null)
+                        {
+                            return;
+                        }
+                    }
+
+                    try
+                    {
+                        if (_outputDevice.PlaybackState != PlaybackState.Playing)
+                        {
+                            _outputDevice.Play();
+                        }
+
+                        _mixer.Unmute();
+                        _mixer.TryTrigger(slot);
+                    }
+                    catch
+                    {
+                        DisposeOutputInternal();
                     }
                 }
-
-                try
-                {
-                    if (_outputDevice.PlaybackState != PlaybackState.Playing)
-                    {
-                        _outputDevice.Play();
-                    }
-
-                    _mixer.TryTrigger(slot);
-                }
-                catch
-                {
-                    DisposeOutputInternal();
-                }
-            }
+            });
         }
 
         public void TestAlert(AudioAlertConfig config, float masterVolume, string deviceId)
         {
+            if (_isDisposed || config == null)
+            {
+                return;
+            }
+
+            AudioAlertConfig snapshot = CloneAudioConfig(config);
+            int generation = Interlocked.Increment(ref _previewGeneration);
+
+            // Run WASAPI initialization and preview playback on an MTA ThreadPool thread
+            // (never on WPF's STA UI thread) to avoid COM apartment marshaling stalls and deadlocks.
+            Task.Run(() => TestAlertOnMta(snapshot, masterVolume, deviceId, generation));
+        }
+
+        private void TestAlertOnMta(AudioAlertConfig snapshot, float masterVolume, string deviceId, int generation)
+        {
             lock (_syncRoot)
             {
-                if (_isDisposed)
+                if (_isDisposed || generation != Volatile.Read(ref _previewGeneration))
                 {
                     return;
                 }
@@ -297,7 +399,6 @@ namespace ToneAlerts.Plugin.Audio
                     RebuildConfiguredSoundsInternal(forceRebuildAll: true);
                 }
 
-                AudioAlertConfig snapshot = CloneAudioConfig(config);
                 CachedSound sound = BuildCachedSound(snapshot, masterVolume, _mixerFormat);
                 if (sound != null)
                 {
@@ -308,8 +409,17 @@ namespace ToneAlerts.Plugin.Audio
                             _outputDevice.Play();
                         }
 
+                        _mixer.Unmute();
                         _mixer.SetSlotSound(PreviewSlot, sound);
                         _mixer.TryTrigger(PreviewSlot);
+
+                        if (!_keepWarmForDriving)
+                        {
+                            int channels = Math.Max(1, _mixerFormat.Channels);
+                            int sampleRate = Math.Max(8000, _mixerFormat.SampleRate);
+                            int soundDurationMs = (int)Math.Ceiling(sound.AudioData.Length * 1000.0 / (sampleRate * channels));
+                            SchedulePreviewIdleSuspend(Math.Max(200, soundDurationMs) + PreviewIdleTailMs);
+                        }
                     }
                     catch
                     {
@@ -323,6 +433,72 @@ namespace ToneAlerts.Plugin.Audio
                           _hasConfiguration &&
                           string.Equals(_activeDeviceId, _configuredDeviceId, StringComparison.OrdinalIgnoreCase);
             }
+        }
+
+        private void SchedulePreviewIdleSuspend(int delayMs)
+        {
+            if (_isDisposed)
+            {
+                return;
+            }
+
+            try
+            {
+                _previewIdleTimer?.Change(delayMs, Timeout.Infinite);
+            }
+            catch (ObjectDisposedException)
+            {
+                // Shutting down
+            }
+        }
+
+        private void CancelPreviewIdleTimer()
+        {
+            try
+            {
+                _previewIdleTimer?.Change(Timeout.Infinite, Timeout.Infinite);
+            }
+            catch (ObjectDisposedException)
+            {
+                // Shutting down
+            }
+        }
+
+        private void OnPreviewIdleTimerTick(object state)
+        {
+            if (_isDisposed || _keepWarmForDriving)
+            {
+                return;
+            }
+
+            lock (_syncRoot)
+            {
+                if (_isDisposed || _keepWarmForDriving || _outputDevice == null)
+                {
+                    return;
+                }
+
+                FixedVoiceMixerSampleProvider activeMixer = _mixer;
+                if (activeMixer != null && activeMixer.HasActiveVoice)
+                {
+                    SchedulePreviewIdleSuspend(500);
+                    return;
+                }
+
+                DisposeOutputInternal();
+            }
+        }
+
+        private static void RunOnMta(Action action)
+        {
+            if (Thread.CurrentThread.GetApartmentState() == ApartmentState.MTA &&
+                SynchronizationContext.Current == null)
+            {
+                action();
+                return;
+            }
+
+            Task.Run(action).GetAwaiter().GetResult();
         }
 
         private void RebuildConfiguredSoundsInternal(bool forceRebuildAll)
@@ -454,14 +630,13 @@ namespace ToneAlerts.Plugin.Audio
                 WaveFormat mix = targetDevice.AudioClient.MixFormat;
                 _mixerFormat = WaveFormat.CreateIeeeFloatWaveFormat(mix.SampleRate, mix.Channels);
                 var voiceMixer = new FixedVoiceMixerSampleProvider(_mixerFormat, TotalVoiceSlots);
+                var waveProvider = new DirectFloatWaveProvider(voiceMixer);
                 _mixer = voiceMixer;
 
                 _activeDevice = targetDevice;
                 targetDevice = null; // ownership transferred to _activeDevice
 
-                var wasapi = new WasapiOut(_activeDevice, AudioClientShareMode.Shared, true, 40);
-                wasapi.PlaybackStopped += OnOutputPlaybackStopped;
-                wasapi.Init(voiceMixer);
+                WasapiOut wasapi = CreateAndInitWasapiOut(_activeDevice, waveProvider);
                 wasapi.Play();
 
                 _outputDevice = wasapi;
@@ -475,6 +650,31 @@ namespace ToneAlerts.Plugin.Audio
                 targetDevice?.Dispose();
                 DisposeOutputInternal();
             }
+        }
+
+        private WasapiOut CreateAndInitWasapiOut(MMDevice device, IWaveProvider waveProvider)
+        {
+            WasapiOut wasapi = null;
+            try
+            {
+                wasapi = new WasapiOut(device, AudioClientShareMode.Shared, true, WasapiEventLatencyMs);
+                wasapi.PlaybackStopped += OnOutputPlaybackStopped;
+                wasapi.Init(waveProvider);
+                return wasapi;
+            }
+            catch
+            {
+                if (wasapi != null)
+                {
+                    wasapi.PlaybackStopped -= OnOutputPlaybackStopped;
+                    try { wasapi.Dispose(); } catch { }
+                }
+            }
+
+            wasapi = new WasapiOut(device, AudioClientShareMode.Shared, false, WasapiPollingFallbackLatencyMs);
+            wasapi.PlaybackStopped += OnOutputPlaybackStopped;
+            wasapi.Init(waveProvider);
+            return wasapi;
         }
 
         private void OnOutputPlaybackStopped(object sender, StoppedEventArgs e)
@@ -652,8 +852,11 @@ namespace ToneAlerts.Plugin.Audio
 
         private void DisposeOutputInternal()
         {
+            FixedVoiceMixerSampleProvider oldMixer = _mixer;
             WasapiOut oldOutput = _outputDevice;
             MMDevice oldDevice = _activeDevice;
+
+            oldMixer?.MuteAndClear();
 
             _isWarm = false;
             _deviceFaulted = false;
@@ -694,11 +897,27 @@ namespace ToneAlerts.Plugin.Audio
 
         public void Dispose()
         {
-            lock (_syncRoot)
+            _isDisposed = true;
+            _keepWarmForDriving = false;
+            _mixer?.MuteAndClear();
+
+            try
             {
-                _isDisposed = true;
-                DisposeOutputInternal();
+                _previewIdleTimer?.Change(Timeout.Infinite, Timeout.Infinite);
+                _previewIdleTimer?.Dispose();
             }
+            catch
+            {
+                // Ignore timer disposal races during shutdown
+            }
+
+            RunOnMta(() =>
+            {
+                lock (_syncRoot)
+                {
+                    DisposeOutputInternal();
+                }
+            });
         }
 
         private sealed class CachedSound
@@ -728,6 +947,7 @@ namespace ToneAlerts.Plugin.Audio
                 // Shared atomic fields written by producer threads
                 public CachedSound AssignedSound;
                 public int TriggerSeq;
+                public int IsPlaying;
 
                 // Render-thread-only fields (touched exclusively inside Read)
                 public int PlayingSeq;
@@ -740,8 +960,24 @@ namespace ToneAlerts.Plugin.Audio
 
             private readonly VoiceSlot[] _voices;
             private readonly int _channels;
+            private int _muted;
 
             public WaveFormat WaveFormat { get; }
+
+            public bool HasActiveVoice
+            {
+                get
+                {
+                    for (int i = 0; i < _voices.Length; i++)
+                    {
+                        if (Volatile.Read(ref _voices[i].IsPlaying) != 0)
+                        {
+                            return true;
+                        }
+                    }
+                    return false;
+                }
+            }
 
             public FixedVoiceMixerSampleProvider(WaveFormat waveFormat, int slotCount)
             {
@@ -754,6 +990,21 @@ namespace ToneAlerts.Plugin.Audio
                 }
             }
 
+            public void MuteAndClear()
+            {
+                Volatile.Write(ref _muted, 1);
+                for (int i = 0; i < _voices.Length; i++)
+                {
+                    Volatile.Write(ref _voices[i].AssignedSound, null);
+                    Interlocked.Increment(ref _voices[i].TriggerSeq);
+                }
+            }
+
+            public void Unmute()
+            {
+                Volatile.Write(ref _muted, 0);
+            }
+
             public void SetSlotSound(int slot, CachedSound sound)
             {
                 if ((uint)slot < (uint)_voices.Length)
@@ -764,7 +1015,7 @@ namespace ToneAlerts.Plugin.Audio
 
             public bool TryTrigger(int slot)
             {
-                if ((uint)slot >= (uint)_voices.Length)
+                if ((uint)slot >= (uint)_voices.Length || Volatile.Read(ref _muted) != 0)
                 {
                     return false;
                 }
@@ -781,7 +1032,29 @@ namespace ToneAlerts.Plugin.Audio
 
             public int Read(float[] buffer, int offset, int count)
             {
-                Array.Clear(buffer, offset, count);
+                // Always clear with a typed float loop (stelem.r4) rather than Array.Clear(Array, int, int).
+                // If a caller passes NAudio's WaveBuffer.FloatBuffer (type-punned over a byte[]), Array.Clear
+                // reads the runtime Byte[] MethodTable (1 byte/element) and zeros only 25% of the buffer.
+                int clearEnd = offset + count;
+                for (int i = offset; i < clearEnd; i++)
+                {
+                    buffer[i] = 0f;
+                }
+
+                if (Volatile.Read(ref _muted) != 0)
+                {
+                    for (int s = 0; s < _voices.Length; s++)
+                    {
+                        VoiceSlot v = _voices[s];
+                        v.PlayingSound = null;
+                        v.Position = 0;
+                        v.DeclickFramesLeft = 0;
+                        v.PlayingSeq = Volatile.Read(ref v.TriggerSeq);
+                        Volatile.Write(ref v.IsPlaying, 0);
+                    }
+                    return count;
+                }
+
                 int activeContributions = 0;
                 int channels = _channels;
 
@@ -867,18 +1140,72 @@ namespace ToneAlerts.Plugin.Audio
 
                         activeContributions++;
                     }
+
+                    Volatile.Write(ref v.IsPlaying, (v.PlayingSound != null || v.DeclickFramesLeft > 0) ? 1 : 0);
                 }
 
-                // Clamp output when 2+ voices/tails overlap so shared-mode WASAPI never clips
-                if (activeContributions > 1)
+                // Clamp active output to [-1, 1] and strip any non-finite samples so shared-mode WASAPI never clips
+                if (activeContributions > 0)
                 {
                     int end = offset + count;
                     for (int i = offset; i < end; i++)
                     {
                         float val = buffer[i];
-                        if (val > 1.0f) buffer[i] = 1.0f;
+                        if (float.IsNaN(val) || float.IsInfinity(val)) buffer[i] = 0f;
+                        else if (val > 1.0f) buffer[i] = 1.0f;
                         else if (val < -1.0f) buffer[i] = -1.0f;
                     }
+                }
+
+                return count;
+            }
+        }
+
+        /// <summary>
+        /// Zero-allocation IWaveProvider adapter backed by a genuine float[] mix buffer.
+        /// Bypasses NAudio's SampleToWaveProvider / WaveBuffer union type-punning completely.
+        /// </summary>
+        private sealed class DirectFloatWaveProvider : IWaveProvider
+        {
+            private readonly FixedVoiceMixerSampleProvider _source;
+            private float[] _mixBuffer;
+
+            public WaveFormat WaveFormat => _source.WaveFormat;
+
+            public DirectFloatWaveProvider(FixedVoiceMixerSampleProvider source, int initialFloatCapacity = 8192)
+            {
+                _source = source;
+                _mixBuffer = new float[Math.Max(1024, initialFloatCapacity)];
+            }
+
+            public int Read(byte[] buffer, int offset, int count)
+            {
+                int alignedByteCount = count - (count & 3);
+                if (alignedByteCount <= 0)
+                {
+                    if (count > 0)
+                    {
+                        Array.Clear(buffer, offset, count);
+                    }
+                    return count;
+                }
+
+                int floatsNeeded = alignedByteCount >> 2;
+                if (_mixBuffer.Length < floatsNeeded)
+                {
+                    _mixBuffer = new float[floatsNeeded];
+                }
+
+                int floatsRead = _source.Read(_mixBuffer, 0, floatsNeeded);
+                int bytesProduced = floatsRead << 2;
+                if (bytesProduced > 0)
+                {
+                    Buffer.BlockCopy(_mixBuffer, 0, buffer, offset, bytesProduced);
+                }
+
+                if (bytesProduced < count)
+                {
+                    Array.Clear(buffer, offset + bytesProduced, count - bytesProduced);
                 }
 
                 return count;

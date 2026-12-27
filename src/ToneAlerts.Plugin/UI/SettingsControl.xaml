@@ -654,6 +654,7 @@
                   <ColumnDefinition Width="Auto" />
                   <ColumnDefinition Width="*" />
                   <ColumnDefinition Width="Auto" />
+                  <ColumnDefinition Width="Auto" />
                   <ColumnDefinition Width="20" />
                   <ColumnDefinition Width="Auto" />
                   <ColumnDefinition Width="150" />
@@ -667,14 +668,16 @@
                           SelectedValuePath="Id"
                           SelectedValue="{Binding Settings.AudioOutputDeviceId}"
                           Margin="0,0,6,0" />
-                <styles:SHButtonSecondary Grid.Column="2" Content="Refresh" Padding="10,4" Margin="0" VerticalAlignment="Center" Click="RefreshDevices_Click" />
+                <styles:SHButtonSecondary Grid.Column="2" Content="Refresh" Padding="10,4" Margin="0,0,6,0" VerticalAlignment="Center" Click="RefreshDevices_Click" />
+                <styles:SHButtonSecondary Grid.Column="3" Content="Reset Audio" Padding="10,4" Margin="0" VerticalAlignment="Center" Click="ResetAudioDriver_Click"
+                                          ToolTip="Immediately stops all playing sounds, releases and resets the WASAPI audio driver, and refreshes output devices." />
 
-                <Border Grid.Column="3" Width="1" Background="#3E3E3E" HorizontalAlignment="Center" Margin="0,2" />
+                <Border Grid.Column="4" Width="1" Background="#3E3E3E" HorizontalAlignment="Center" Margin="0,2" />
 
-                <TextBlock Grid.Column="4" Text="Master" Foreground="#DCDCDC" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,8,0" />
-                <Slider Grid.Column="5" Minimum="0" Maximum="1" TickFrequency="0.05"
+                <TextBlock Grid.Column="5" Text="Master" Foreground="#DCDCDC" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,8,0" />
+                <Slider Grid.Column="6" Minimum="0" Maximum="1" TickFrequency="0.05"
                         Value="{Binding Settings.MasterVolume}" VerticalAlignment="Center" Margin="0,0,6,0" />
-                <TextBlock Grid.Column="6" Text="{Binding Settings.MasterVolume, StringFormat={}{0:P0}}"
+                <TextBlock Grid.Column="7" Text="{Binding Settings.MasterVolume, StringFormat={}{0:P0}}"
                            Foreground="#F0F0F0" FontWeight="SemiBold" TextAlignment="Right" VerticalAlignment="Center" />
               </Grid>
             </Border>
@@ -977,8 +980,13 @@
             <Border Grid.Column="2" Style="{StaticResource CardStyle}" VerticalAlignment="Top">
               <StackPanel>
                 <DockPanel Margin="0,0,0,6">
-                  <styles:SHButtonSecondary DockPanel.Dock="Right" Content="Test" Padding="14,4" Margin="10,0,0,0"
-                                            VerticalAlignment="Center" Click="TestSelectedAlert_Click" />
+                  <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="10,0,0,0">
+                    <styles:SHButtonSecondary Content="Reset Audio" Padding="10,4" Margin="0,0,6,0"
+                                              VerticalAlignment="Center" Click="ResetAudioDriver_Click"
+                                              ToolTip="Immediately stops all playing sounds, releases and resets the WASAPI audio driver, and refreshes output devices." />
+                    <styles:SHButtonSecondary Content="Test" Padding="14,4" Margin="0"
+                                              VerticalAlignment="Center" Click="TestSelectedAlert_Click" />
+                  </StackPanel>
                   <StackPanel VerticalAlignment="Center">
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                       <Ellipse Width="8" Height="8"

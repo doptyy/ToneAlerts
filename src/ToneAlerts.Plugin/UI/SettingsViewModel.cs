@@ -582,6 +582,21 @@ namespace ToneAlerts.Plugin.UI
             }
         }
 
+        public void ResetAudioDriver()
+        {
+            try
+            {
+                _plugin.ResetAudioDriver();
+            }
+            catch
+            {
+                // Ignore errors while resetting audio driver
+            }
+
+            RefreshAudioDevices();
+            PresetStatusMessage = "Audio driver reset.";
+        }
+
         public void RefreshCarList(bool preferLiveCar = false)
         {
             string prevCleanKey = SelectedCar?.CleanKey;
