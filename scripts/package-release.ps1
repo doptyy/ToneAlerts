@@ -18,7 +18,7 @@ if ([string]::IsNullOrWhiteSpace($Version)) {
 
 $pluginProj = Join-Path $repoRoot 'src\ToneAlerts.Plugin\ToneAlerts.Plugin.csproj'
 
-Write-Host "Building ToneAlerts v$Version (Release)..."
+Write-Host "Building ToneAlerts $Version (Release)..."
 $buildArgs = @('build', $pluginProj, '-c', 'Release', "-p:Version=$Version")
 if (-not [string]::IsNullOrWhiteSpace($SimHubPath)) {
     $buildArgs += "-p:SimHubPath=$SimHubPath"
@@ -28,8 +28,8 @@ if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 $outDir = Join-Path $repoRoot 'src\ToneAlerts.Plugin\bin\Release\net48'
 $distDir = Join-Path $repoRoot 'dist'
-$stageDir = Join-Path $distDir "ToneAlerts-v$Version"
-$zipPath = Join-Path $distDir "ToneAlerts-v$Version.zip"
+$stageDir = Join-Path $distDir "ToneAlerts-$Version"
+$zipPath = Join-Path $distDir "ToneAlerts-$Version.zip"
 
 if (Test-Path -LiteralPath $stageDir) { Remove-Item -LiteralPath $stageDir -Recurse -Force }
 if (Test-Path -LiteralPath $zipPath) { Remove-Item -LiteralPath $zipPath -Force }

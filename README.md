@@ -1,6 +1,6 @@
 # Tone Alerts (SimHub Plugin)
 
-Slightly janky and vibecoded plugin for simhub that focuses mostly on giving audio queues for most optimal shifts, with some additional functions for beeping-out telemetry data. Plugin was made for my own use and i'm sharing it for the community, there will be some errors/bugs/poor coding issues that will be fixed asap.
+Slightly janky and vibecoded plugin for SimHub that focuses mostly on giving audio cues for most optimal shifts, with some additional functions for beeping-out telemetry data. Plugin was made for my own use and I'm sharing it for the community, there will be some errors/bugs/poor coding issues that will be fixed asap.
 
 
 Backed by data from [Lovely-Sim-Racing/lovely-car-data](https://github.com/Lovely-Sim-Racing/lovely-car-data)
@@ -9,7 +9,7 @@ Backed by data from [Lovely-Sim-Racing/lovely-car-data](https://github.com/Lovel
 
 ## Installation
 
-1. Download the latest `ToneAlerts_vX.Y.Z.zip` from the [Releases](../../releases) page.
+1. Download the latest `ToneAlerts-X.X.X.zip` from the [Releases](https://github.com/doptyy/ToneAlerts/releases) page.
 2. Close **SimHub**.
 3. Extract both DLL files into your SimHub installation folder (typically `C:\Program Files\SimHub` on 64-bit SimHub or `C:\Program Files (x86)\SimHub` on older installs):
    - `ToneAlerts.Plugin.dll`
