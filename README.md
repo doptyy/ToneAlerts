@@ -1,6 +1,8 @@
 # Tone Alerts (SimHub Plugin)
 
-Slightly janky and vibecoded plugin for SimHub that focuses mostly on giving audio cues for most optimal shifts, with some additional functions for beeping-out telemetry data. Plugin was made for my own use and I'm sharing it for the community, there will be some errors/bugs/poor coding issues that will be fixed asap.
+Passion project of mine, originally made for personal use.
+
+Very much *vibecoded* plugin for SimHub that focuses mostly on giving audio cues for most optimal shifts, with some additional functions for beeping-out telemetry data.
 
 
 Backed by data from [Lovely-Sim-Racing/lovely-car-data](https://github.com/Lovely-Sim-Racing/lovely-car-data)
